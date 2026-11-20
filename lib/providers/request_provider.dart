@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/logging/app_logger.dart';
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
 import '../services/skill_swap_request_api.dart';
@@ -30,7 +31,12 @@ class RequestProvider extends ChangeNotifier {
     try {
       candidates = await _repository.getRequestCandidates();
       state = candidates.isEmpty ? ViewState.empty : ViewState.loaded;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'request.candidates.load_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = ViewState.error;
       errorMessage = 'Rekomendasi belum dapat dimuat.';
     }
@@ -51,17 +57,33 @@ class RequestProvider extends ChangeNotifier {
       if (requestApi == null) {
         await _repository.createRequest(request);
       } else {
-        await requestApi.createRequest(senderId: senderId ?? '', request: request);
+        await requestApi.createRequest(
+            senderId: senderId ?? '', request: request);
       }
       didSubmit = true;
       return true;
-    } on SkillSwapRequestApiException catch (error) {
+    } on SkillSwapRequestApiException catch (error, stackTrace) {
+      AppLogger.warning(
+        'request.submit.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       submitError = error.message;
       return false;
-    } on FormatException catch (error) {
+    } on FormatException catch (error, stackTrace) {
+      AppLogger.warning(
+        'request.submit.invalid_data',
+        error: error,
+        stackTrace: stackTrace,
+      );
       submitError = error.message;
       return false;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'request.submit.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
       submitError = 'Permintaan gagal dikirim. Silakan coba lagi.';
       return false;
     } finally {

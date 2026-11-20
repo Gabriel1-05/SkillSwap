@@ -10,7 +10,11 @@
 /// ============================================================
 library;
 
+import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
@@ -20,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
+import 'core/logging/app_logger.dart';
 import 'providers/booking_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/discover_provider.dart';
@@ -36,71 +41,104 @@ import 'services/profile_repository.dart';
 import 'services/skill_swap_request_api.dart';
 
 /// Entry point: menunggu SharedPreferences siap, lalu baru runApp.
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID', null);
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+void main() {
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      _installRuntimeLogging();
+      AppLogger.info('app.bootstrap.started');
 
-  // Inisialisasi shared_preferences — local storage
-  final prefs = await SharedPreferences.getInstance();
-  final storage = LocalStorageService(prefs);
-  final repository = LocalSkillSwapRepository(storage);
-  await repository.initialize();
-  final requestApi = SkillSwapRequestApi(
-    FirestoreSkillSwapRequestDataSource(FirebaseFirestore.instance),
-  );
-  final profileRepository = FirestoreProfileRepository(
-    dataSource: FirestoreProfileDataSource(FirebaseFirestore.instance),
-    identity: FirebaseProfileIdentity(FirebaseAuth.instance),
-  );
+      await initializeDateFormatting('id_ID', null);
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
 
-  runApp(
-    MultiProvider(
-      providers: [
-        // Repository yang sekarang pakai local storage
-        Provider<LocalSkillSwapRepository>(
-          create: (_) => repository,
+      // Inisialisasi shared_preferences — local storage
+      final prefs = await SharedPreferences.getInstance();
+      final storage = LocalStorageService(prefs);
+      final repository = LocalSkillSwapRepository(storage);
+      await repository.initialize();
+      final requestApi = SkillSwapRequestApi(
+        FirestoreSkillSwapRequestDataSource(FirebaseFirestore.instance),
+      );
+      final profileRepository = FirestoreProfileRepository(
+        dataSource: FirestoreProfileDataSource(FirebaseFirestore.instance),
+        identity: FirebaseProfileIdentity(FirebaseAuth.instance),
+      );
+
+      AppLogger.info('app.bootstrap.completed');
+      runApp(
+        MultiProvider(
+          providers: [
+            // Repository yang sekarang pakai local storage
+            Provider<LocalSkillSwapRepository>(
+              create: (_) => repository,
+            ),
+            Provider<LocalStorageService>.value(value: storage),
+            ChangeNotifierProvider(create: (_) => DiscoverProvider()),
+            ChangeNotifierProvider(
+              create: (_) => ProfilePhotoProvider(
+                storage: storage,
+                picker: CameraProfilePhotoPicker(),
+              )..load(),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => AuthProvider()..initialize(),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => ProfileProvider(repository: profileRepository),
+            ),
+            ChangeNotifierProvider(
+              create: (context) => RequestProvider(
+                repository: context.read<LocalSkillSwapRepository>(),
+                requestApi: requestApi,
+              ),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => SentRequestProvider(api: requestApi),
+            ),
+            ChangeNotifierProvider(
+              create: (context) => BookingProvider(
+                repository: context.read<LocalSkillSwapRepository>(),
+              ),
+            ),
+            // Provider baru untuk mengelola data lokal (CRUD)
+            ChangeNotifierProvider(
+              create: (context) => LocalDataProvider(
+                repository: context.read<LocalSkillSwapRepository>(),
+              ),
+            ),
+          ],
+          child: const SkillSwapApp(),
         ),
-        Provider<LocalStorageService>.value(value: storage),
-        ChangeNotifierProvider(create: (_) => DiscoverProvider()),
-        ChangeNotifierProvider(
-          create: (_) => ProfilePhotoProvider(
-            storage: storage,
-            picker: CameraProfilePhotoPicker(),
-          )..load(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider()..initialize(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => ProfileProvider(repository: profileRepository),
-        ),
-        ChangeNotifierProvider(
-          create: (context) => RequestProvider(
-            repository: context.read<LocalSkillSwapRepository>(),
-            requestApi: requestApi,
-          ),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => SentRequestProvider(api: requestApi),
-        ),
-        ChangeNotifierProvider(
-          create: (context) => BookingProvider(
-            repository: context.read<LocalSkillSwapRepository>(),
-          ),
-        ),
-        // Provider baru untuk mengelola data lokal (CRUD)
-        ChangeNotifierProvider(
-          create: (context) => LocalDataProvider(
-            repository: context.read<LocalSkillSwapRepository>(),
-          ),
-        ),
-      ],
-      child: const SkillSwapApp(),
+      );
+    },
+    (error, stackTrace) => AppLogger.error(
+      'runtime.unhandled',
+      error: error,
+      stackTrace: stackTrace,
     ),
   );
+}
+
+void _installRuntimeLogging() {
+  FlutterError.onError = (details) {
+    if (kDebugMode) FlutterError.presentError(details);
+    AppLogger.error(
+      'flutter.framework.error',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
+  };
+
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    AppLogger.error(
+      'flutter.platform.error',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return true;
+  };
 }
 
 class SkillSwapApp extends StatelessWidget {

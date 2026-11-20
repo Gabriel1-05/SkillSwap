@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/logging/app_logger.dart';
 import '../core/errors/app_exception.dart';
 import '../models/view_state.dart';
 import '../services/auth_service.dart';
@@ -27,9 +28,15 @@ class AuthProvider extends ChangeNotifier {
         user = value;
         notifyListeners();
       },
-      onError: (Object error) {
+      onError: (Object error, StackTrace stackTrace) {
+        AppLogger.error(
+          'auth.state.listen_failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
         state = ViewState.error;
-        errorMessage = 'Status autentikasi gagal dimuat: $error';
+        errorMessage =
+            'Status autentikasi gagal dimuat. Periksa koneksi lalu coba lagi.';
         notifyListeners();
       },
     );
@@ -71,12 +78,22 @@ class AuthProvider extends ChangeNotifier {
       state = ViewState.loaded;
       notifyListeners();
       return true;
-    } on AppException catch (error) {
+    } on AppException catch (error, stackTrace) {
+      AppLogger.warning(
+        'auth.operation.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = ViewState.error;
       errorMessage = error.message;
       notifyListeners();
       return false;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'auth.operation.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = ViewState.error;
       errorMessage = 'Terjadi kesalahan. Silakan coba lagi.';
       notifyListeners();

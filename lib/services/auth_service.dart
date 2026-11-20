@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import '../core/logging/app_logger.dart';
 import '../core/errors/app_exception.dart';
 
 class AuthService {
@@ -32,12 +33,23 @@ class AuthService {
         email: email.trim(),
         password: password,
       );
-    } on FirebaseAuthException catch (error) {
+    } on FirebaseAuthException catch (error, stackTrace) {
+      AppLogger.warning(
+        'auth.register.firebase_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       throw AppException(error.code, _mapError(error.code));
     } on AppException {
       rethrow;
-    } catch (_) {
-      throw const AppException('unknown', 'Terjadi kesalahan, silakan coba lagi.');
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'auth.register.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw const AppException(
+          'unknown', 'Terjadi kesalahan, silakan coba lagi.');
     }
   }
 
@@ -47,20 +59,43 @@ class AuthService {
         email: email.trim(),
         password: password,
       );
-    } on FirebaseAuthException catch (error) {
+    } on FirebaseAuthException catch (error, stackTrace) {
+      AppLogger.warning(
+        'auth.login.firebase_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       throw AppException(error.code, _mapError(error.code));
     } on AppException {
       rethrow;
-    } catch (_) {
-      throw const AppException('unknown', 'Terjadi kesalahan, silakan coba lagi.');
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'auth.login.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw const AppException(
+          'unknown', 'Terjadi kesalahan, silakan coba lagi.');
     }
   }
 
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
-    } on FirebaseAuthException catch (error) {
+    } on FirebaseAuthException catch (error, stackTrace) {
+      AppLogger.warning(
+        'auth.password_reset.firebase_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       throw AppException(error.code, _mapError(error.code));
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'auth.password_reset.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     }
   }
 

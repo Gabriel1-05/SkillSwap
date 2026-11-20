@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/logging/app_logger.dart';
 import '../models/profile_details.dart';
 import '../services/profile_repository.dart';
 
@@ -46,7 +47,12 @@ class ProfileProvider extends ChangeNotifier {
       }
       profile = loadedProfile;
       _loadedForUid = uid;
-    } on ProfileRepositoryException catch (error) {
+    } on ProfileRepositoryException catch (error, stackTrace) {
+      AppLogger.warning(
+        'profile.load.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (accountGeneration != _accountGeneration ||
           loadGeneration != _loadGeneration) {
         return;
@@ -54,7 +60,12 @@ class ProfileProvider extends ChangeNotifier {
       profile = null;
       _loadedForUid = null;
       errorMessage = error.message;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'profile.load.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (accountGeneration != _accountGeneration ||
           loadGeneration != _loadGeneration) {
         return;
@@ -87,12 +98,22 @@ class ProfileProvider extends ChangeNotifier {
       _attemptedUid = uid;
       statusMessage = 'Profil berhasil disimpan.';
       return true;
-    } on ProfileRepositoryException catch (error) {
+    } on ProfileRepositoryException catch (error, stackTrace) {
+      AppLogger.warning(
+        'profile.save.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (accountGeneration == _accountGeneration) {
         errorMessage = error.message;
       }
       return false;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'profile.save.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (accountGeneration == _accountGeneration) {
         errorMessage = 'Profil gagal disimpan. Coba lagi.';
       }

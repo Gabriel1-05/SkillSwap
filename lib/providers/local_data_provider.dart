@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../core/logging/app_logger.dart';
 import '../models/workflow_models.dart';
 import '../services/skill_swap_repository.dart';
 
@@ -37,8 +38,13 @@ class LocalDataProvider extends ChangeNotifier {
     try {
       requests = await _repository.getCreatedRequests();
       bookings = await _repository.getCreatedBookings();
-    } catch (error) {
-      errorMessage = 'Data lokal gagal dimuat: $error';
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'local_data.load.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      errorMessage = 'Data lokal gagal dimuat. Coba lagi.';
     } finally {
       isLoading = false;
       notifyListeners();
@@ -94,8 +100,13 @@ class LocalDataProvider extends ChangeNotifier {
     String? mutationError;
     try {
       await mutation();
-    } catch (error) {
-      mutationError = '$failureMessage: $error';
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'local_data.mutation.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      mutationError = '$failureMessage. Coba lagi.';
     }
     await loadAll();
     if (mutationError != null) {

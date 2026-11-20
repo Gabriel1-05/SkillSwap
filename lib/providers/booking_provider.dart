@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/logging/app_logger.dart';
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
 import '../services/location_capture_service.dart';
@@ -32,10 +33,20 @@ class BookingProvider extends ChangeNotifier {
     notifyListeners();
     try {
       capturedLocation = await _locationService.capture();
-    } on LocationCaptureException catch (error) {
+    } on LocationCaptureException catch (error, stackTrace) {
+      AppLogger.warning(
+        'booking.location.capture_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       locationErrorMessage = error.message;
-    } on Object catch (error) {
-      locationErrorMessage = 'Lokasi gagal didapat: $error';
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'booking.location.capture_unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      locationErrorMessage = 'Lokasi gagal didapat. Silakan coba lagi.';
     } finally {
       isCapturingLocation = false;
       notifyListeners();
@@ -55,7 +66,12 @@ class BookingProvider extends ChangeNotifier {
     try {
       acceptedSkillSwaps = await _repository.getAcceptedSkillSwaps();
       state = acceptedSkillSwaps.isEmpty ? ViewState.empty : ViewState.loaded;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'booking.accepted.load_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = ViewState.error;
       errorMessage = 'Permintaan diterima belum dapat dimuat.';
     }
@@ -72,7 +88,12 @@ class BookingProvider extends ChangeNotifier {
       await _repository.createBooking(booking);
       didSubmit = true;
       return true;
-    } catch (error) {
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'booking.submit.failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       submitError = error is FormatException
           ? error.message
           : 'Jadwal sesi gagal disimpan. Silakan coba lagi.';
