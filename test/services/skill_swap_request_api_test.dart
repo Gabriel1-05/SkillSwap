@@ -22,11 +22,14 @@ Map<String, dynamic> _validJson({
     };
 
 class _FakeRequestDataSource implements SkillSwapRequestDataSource {
-  _FakeRequestDataSource({this.rows = const []});
+  _FakeRequestDataSource({this.rows = const [], this.incomingRows = const []});
 
   List<Map<String, dynamic>> rows;
+  List<Map<String, dynamic>> incomingRows;
   Object? readError;
   Map<String, dynamic>? createdRequest;
+  String? updatedRequestId;
+  String? updatedStatus;
 
   @override
   Future<List<Map<String, dynamic>>> getSentRequests(String senderId) async {
@@ -36,8 +39,31 @@ class _FakeRequestDataSource implements SkillSwapRequestDataSource {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> getIncomingRequests(
+      String receiverId) async {
+    final error = readError;
+    if (error != null) throw error;
+    return incomingRows;
+  }
+
+  @override
+  Stream<List<Map<String, dynamic>>> watchSentRequests(String senderId) =>
+      Stream.value(rows);
+
+  @override
+  Stream<List<Map<String, dynamic>>> watchIncomingRequests(
+          String receiverId) =>
+      Stream.value(incomingRows);
+
+  @override
   Future<void> createRequest(Map<String, dynamic> request) async {
     createdRequest = request;
+  }
+
+  @override
+  Future<void> updateRequestStatus(String requestId, String status) async {
+    updatedRequestId = requestId;
+    updatedStatus = status;
   }
 }
 
@@ -135,6 +161,35 @@ void main() {
       expect(dataSource.createdRequest?['sender_id'], 'sender-1');
       expect(dataSource.createdRequest?['receiver_id'], 'receiver-1');
       expect(dataSource.createdRequest?['status'], 'pending');
+    });
+
+    test('loads incoming requests sorted newest first', () async {
+      final api = SkillSwapRequestApi(
+        _FakeRequestDataSource(incomingRows: [
+          _validJson(id: 'old', createdAt: _now),
+          _validJson(
+            id: 'new',
+            createdAt: _now.add(const Duration(minutes: 10)),
+          ),
+        ]),
+      );
+
+      final result = await api.getIncomingRequests('receiver-1');
+      expect(result.map((r) => r.id).toList(), ['new', 'old']);
+    });
+
+    test('updates request status and rejects unsupported statuses', () async {
+      final dataSource = _FakeRequestDataSource();
+      final api = SkillSwapRequestApi(dataSource);
+
+      await api.updateRequestStatus(requestId: 'req-1', status: 'accepted');
+      expect(dataSource.updatedRequestId, 'req-1');
+      expect(dataSource.updatedStatus, 'accepted');
+
+      await expectLater(
+        api.updateRequestStatus(requestId: 'req-1', status: 'invalid'),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 }

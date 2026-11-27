@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/workflow_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/local_data_provider.dart';
@@ -213,8 +214,9 @@ class _LocalDataScreenState extends State<LocalDataScreen>
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 22),
           decoration: BoxDecoration(
-            color: const Color(0xFFECEFE5),
-            borderRadius: BorderRadius.circular(8),
+            color: AppColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {

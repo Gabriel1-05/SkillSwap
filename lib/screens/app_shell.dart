@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/match_result.dart';
 import '../models/profile_details.dart';
 import '../models/view_state.dart';
@@ -14,9 +15,11 @@ import 'profile_edit_screen.dart';
 import 'sent_requests_screen.dart';
 import '../providers/discover_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/booking_provider.dart';
 import '../providers/local_data_provider.dart';
 import '../providers/profile_photo_provider.dart';
 import '../providers/profile_provider.dart';
+import '../providers/sent_request_provider.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -30,21 +33,45 @@ class _AppShellState extends State<AppShell> {
   String? _scheduledDiscoverySignature;
 
   void _goToDiscover() => setState(() => _selectedIndex = 1);
+  void _goToBooking() => setState(() => _selectedIndex = 3);
   void _goToProfile() => setState(() => _selectedIndex = 4);
 
-  static const _destinations = [
-    NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Beranda'),
-    NavigationDestination(icon: Icon(Icons.travel_explore), label: 'Temukan'),
-    NavigationDestination(
-        icon: Icon(Icons.storage_outlined), label: 'Data Lokal'),
-    NavigationDestination(icon: Icon(Icons.event_outlined), label: 'Sesi'),
-    NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profil'),
-  ];
+  List<NavigationDestination> _buildDestinations({
+    required int pendingIncoming,
+    required int acceptedCount,
+  }) =>
+      [
+        const NavigationDestination(
+            icon: Icon(Icons.home_outlined), label: 'Beranda'),
+        NavigationDestination(
+          icon: Badge.count(
+            count: pendingIncoming,
+            isLabelVisible: pendingIncoming > 0,
+            backgroundColor: AppColors.danger,
+            child: const Icon(Icons.travel_explore),
+          ),
+          label: 'Temukan',
+        ),
+        const NavigationDestination(
+            icon: Icon(Icons.storage_outlined), label: 'Data Lokal'),
+        NavigationDestination(
+          icon: Badge.count(
+            count: acceptedCount,
+            isLabelVisible: acceptedCount > 0,
+            backgroundColor: AppColors.pine,
+            child: const Icon(Icons.event_outlined),
+          ),
+          label: 'Sesi',
+        ),
+        const NavigationDestination(
+            icon: Icon(Icons.person_outline), label: 'Profil'),
+      ];
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final profileProvider = context.watch<ProfileProvider?>();
+    final sentRequestProvider = context.watch<SentRequestProvider?>();
     final uid = auth.user?.uid;
     final profile = uid == null ? null : profileProvider?.profileForUser(uid);
     final fallbackName = auth.user?.displayName?.trim().isNotEmpty == true
@@ -56,6 +83,16 @@ class _AppShellState extends State<AppShell> {
       fallbackName: fallbackName,
       isProfileLoading: profileProvider?.isLoading ?? false,
       hasProfileError: profileProvider?.errorMessage != null,
+    );
+    _scheduleNotificationSync(uid: uid, sentProvider: sentRequestProvider);
+
+    final pendingIncoming =
+        uid == null ? 0 : (sentRequestProvider?.pendingIncomingCount ?? 0);
+    final acceptedCount =
+        uid == null ? 0 : (sentRequestProvider?.acceptedCount ?? 0);
+    final destinations = _buildDestinations(
+      pendingIncoming: pendingIncoming,
+      acceptedCount: acceptedCount,
     );
 
     final pages = [
@@ -72,6 +109,10 @@ class _AppShellState extends State<AppShell> {
         void selectDestination(int index) {
           setState(() => _selectedIndex = index);
           if (index == 2) context.read<LocalDataProvider>().loadAll();
+          if (index == 3 && uid != null) {
+            unawaited(
+                context.read<BookingProvider>().loadAcceptedSkillSwaps());
+          }
         }
 
         final pageContent = SafeArea(
@@ -93,7 +134,23 @@ class _AppShellState extends State<AppShell> {
                     NavigationRail(
                       selectedIndex: _selectedIndex,
                       labelType: NavigationRailLabelType.all,
-                      destinations: _destinations
+                      leading: Padding(
+                        padding: const EdgeInsets.only(top: 10, bottom: 18),
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.pine,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.swap_horiz_rounded,
+                            color: Color(0xFFFFD58A),
+                            size: 22,
+                          ),
+                        ),
+                      ),
+                      destinations: destinations
                           .map(
                             (destination) => NavigationRailDestination(
                               icon: destination.icon,
@@ -110,16 +167,64 @@ class _AppShellState extends State<AppShell> {
               : pageContent,
           bottomNavigationBar: useNavigationRail
               ? null
-              : NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  destinations: _destinations,
-                  onDestinationSelected: selectDestination,
-                  backgroundColor: const Color(0xFFFCFCF8),
-                  indicatorColor: const Color(0xFFDDEBE3),
+              : DecoratedBox(
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: _selectedIndex,
+                    destinations: destinations,
+                    onDestinationSelected: selectDestination,
+                  ),
                 ),
         );
       },
     );
+  }
+
+  void _scheduleNotificationSync({
+    required String? uid,
+    required SentRequestProvider? sentProvider,
+  }) {
+    if (sentProvider == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      sentProvider.syncUser(uid);
+      final notification = sentProvider.takeNextNotification();
+      if (notification == null) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 5),
+            content: Text(notification.message),
+            action: SnackBarAction(
+              label: notification.type == AppNotificationType.requestAccepted
+                  ? 'Jadwalkan'
+                  : 'Lihat',
+              textColor: const Color(0xFFFFD58A),
+              onPressed: () {
+                if (!mounted) return;
+                if (notification.type == AppNotificationType.requestAccepted) {
+                  _goToBooking();
+                  unawaited(
+                    context.read<BookingProvider>().loadAcceptedSkillSwaps(),
+                  );
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SentRequestsScreen(),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+        );
+    });
   }
 
   void _scheduleDiscoveryUpdate({
@@ -169,17 +274,28 @@ class _HomePage extends StatelessWidget {
     final savedName = profile?.name.trim();
     final authName = auth.user?.displayName?.trim();
     final emailName = auth.user?.email?.split('@').first.trim();
-    final greetingName = savedName?.isNotEmpty == true
-        ? savedName!
-        : authName?.isNotEmpty == true
-            ? authName!
-            : emailName?.isNotEmpty == true
-                ? emailName!
-                : provider.currentUser.name;
+    final isGuest = auth.user == null;
+    final greetingName = isGuest
+        ? 'Tamu'
+        : savedName?.isNotEmpty == true
+            ? savedName!
+            : authName?.isNotEmpty == true
+                ? authName!
+                : emailName?.isNotEmpty == true
+                    ? emailName!
+                    : 'Pengguna';
     final dateLabel = _indonesianDateLabel(DateTime.now());
 
+    final teachSkills =
+        isGuest ? const <String>[] : provider.currentUser.teachSkillIds;
+    final learnSkills =
+        isGuest ? const <String>[] : provider.currentUser.learnSkillIds;
+    final teachCount = teachSkills.length;
+    final learnCount = learnSkills.length;
+    final topPercent = isGuest ? null : featured?.displayPercent;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 32),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
       children: [
         Row(
           children: [
@@ -189,60 +305,105 @@ class _HomePage extends StatelessWidget {
                 children: [
                   Text(dateLabel,
                       style: const TextStyle(
-                        color: Color(0xFF6F7B72),
+                        color: AppColors.inkMuted,
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+                        letterSpacing: 1.1,
                       )),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text('Halo, $greetingName.',
                       style: const TextStyle(
-                        color: Color(0xFF193A36),
+                        color: AppColors.ink,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
                       )),
                 ],
               ),
             ),
-            CircleAvatar(
-              radius: 25,
-              backgroundColor: const Color(0xFFDCE9DE),
-              child: Text(
-                greetingName.isEmpty ? '?' : greetingName.substring(0, 1),
-                style: const TextStyle(
-                  color: Color(0xFF1F6B57),
-                  fontWeight: FontWeight.w800,
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => context
+                  .findAncestorStateOfType<_AppShellState>()
+                  ?._goToProfile(),
+              child: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.pineSoft,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderStrong),
+                ),
+                child: Text(
+                  greetingName.isEmpty
+                      ? '?'
+                      : greetingName.substring(0, 1).toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.pine,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 26),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1F6B57),
-            borderRadius: BorderRadius.circular(8),
+        const SizedBox(height: 20),
+        if (!isGuest &&
+            (context.watch<SentRequestProvider?>()?.pendingIncomingCount ?? 0) >
+                0) ...[
+          _PendingRequestAlert(
+            count:
+                context.watch<SentRequestProvider?>()!.pendingIncomingCount,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SentRequestsScreen(),
+              ),
+            ),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 14),
+        ],
+        _HeroBanner(
+          onExplore: () => context
+              .findAncestorStateOfType<_AppShellState>()
+              ?._goToDiscover(),
+        ),
+        const SizedBox(height: 14),
+        _StatStrip(
+          teachCount: teachCount,
+          learnCount: learnCount,
+          topPercent: topPercent,
+        ),
+        if (!isGuest) ...[
+          const SizedBox(height: 14),
+          Row(
             children: [
-              Icon(Icons.swap_horiz_rounded,
-                  color: Color(0xFFFFD58A), size: 28),
-              SizedBox(height: 22),
-              Text('Belajar satu hal baru.\nBagikan yang kamu tahu.',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 23,
-                      height: 1.16,
-                      fontWeight: FontWeight.w800)),
-              SizedBox(height: 10),
-              Text('Skill tumbuh lebih cepat saat dipelajari bersama.',
-                  style: TextStyle(color: Color(0xFFD8E8DF), fontSize: 14)),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.edit_outlined,
+                  label: 'Edit profil',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ProfileEditScreen(uid: auth.user!.uid),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.event_available_outlined,
+                  label: 'Jadwalkan sesi',
+                  onTap: () => context
+                      .findAncestorStateOfType<_AppShellState>()
+                      ?._goToBooking(),
+                ),
+              ),
             ],
           ),
-        ),
-        const SizedBox(height: 28),
+        ],
+        const SizedBox(height: 26),
         _SectionHeading(
           title: 'Skill kamu',
           action: 'Lihat profil',
@@ -250,28 +411,61 @@ class _HomePage extends StatelessWidget {
               context.findAncestorStateOfType<_AppShellState>()?._goToProfile(),
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ...provider.currentUser.teachSkillIds.map(
-              (skill) => _SkillTag(
-                label: 'Bisa mengajar · ${_prettySkill(skill)}',
-                color: const Color(0xFFE9E5D7),
-              ),
-            ),
-            ...provider.currentUser.learnSkillIds.map(
-              (skill) => _SkillTag(
-                label: 'Ingin belajar · ${_prettySkill(skill)}',
-                color: const Color(0xFFDCE9DE),
-              ),
-            ),
-            if (provider.currentUser.teachSkillIds.isEmpty &&
-                provider.currentUser.learnSkillIds.isEmpty)
-              const Text('Tambahkan skill di profil untuk memulai.'),
-          ],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: isGuest
+              ? Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Masuk dengan akun Firebase untuk menambahkan skill dan profilmu.',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AuthScreen(),
+                        ),
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: const Text('Masuk'),
+                    ),
+                  ],
+                )
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ...teachSkills.map(
+                      (skill) => _SkillTag(
+                        label: 'Bisa mengajar · ${_prettySkill(skill)}',
+                        color: AppColors.surfaceMuted,
+                        dotColor: AppColors.ochre,
+                      ),
+                    ),
+                    ...learnSkills.map(
+                      (skill) => _SkillTag(
+                        label: 'Ingin belajar · ${_prettySkill(skill)}',
+                        color: AppColors.pineSoft,
+                        dotColor: AppColors.pine,
+                      ),
+                    ),
+                    if (teachSkills.isEmpty && learnSkills.isEmpty)
+                      const Text('Tambahkan skill di profil untuk memulai.'),
+                  ],
+                ),
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: 26),
         _SectionHeading(
           title: 'Teman yang cocok',
           action: 'Lihat semua',
@@ -280,7 +474,36 @@ class _HomePage extends StatelessWidget {
               ?._goToDiscover(),
         ),
         const SizedBox(height: 12),
-        if (featured != null)
+        if (isGuest)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.pineSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.lock_outline_rounded,
+                      size: 20, color: AppColors.pine),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Masuk terlebih dahulu untuk melihat teman belajar yang cocok dengan skill-mu.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (featured != null)
           _MatchCard(
             match: featured,
             onRequest: () => Navigator.of(context).push(
@@ -304,89 +527,155 @@ class _DiscoverPage extends StatelessWidget {
     final firstLearnSkill = provider.currentUser.learnSkillIds.firstOrNull;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 26, 22, 32),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
         const Text('Temukan teman belajar',
             style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF193A36))),
-        const SizedBox(height: 8),
+                letterSpacing: -0.5,
+                color: AppColors.ink)),
+        const SizedBox(height: 6),
         const Text('Rekomendasi berdasarkan skill dan waktu luangmu.'),
         if (isGuest) ...[
-          const SizedBox(height: 12),
-          Semantics(
-            liveRegion: true,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1D9),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Text(
-                'Mode pratinjau: rekomendasi ini memakai profil contoh. Masuk untuk melihat profil nyata dan mengirim permintaan.',
-              ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
             ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const SentRequestsScreen(),
-            ),
-          ),
-          icon: const Icon(Icons.outbox_outlined),
-          label: const Text('Lihat request terkirim dari backend'),
-        ),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              color: const Color(0xFFECEFE5),
-              borderRadius: BorderRadius.circular(8)),
-          child: Row(
-            children: [
-              const Icon(Icons.auto_awesome_outlined, color: Color(0xFF1F6B57)),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Text(
-                      firstLearnSkill == null
-                          ? 'Pilih skill yang ingin dipelajari di Profil'
-                          : 'Rekomendasi untuk belajar ${_prettySkill(firstLearnSkill)}',
-                      style: const TextStyle(
-                          color: Color(0xFF193A36),
-                          fontWeight: FontWeight.w700))),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        if (provider.state == ViewState.loading)
-          const Center(
-              child: Padding(
-                  padding: EdgeInsets.all(28),
-                  child: CircularProgressIndicator()))
-        else if (provider.state == ViewState.empty)
-          _EmptyRecommendations(
-            message: provider.emptyMessage ?? 'Belum ada teman yang cocok.',
-          )
-        else if (provider.state == ViewState.error)
-          _DiscoveryError(
-            message: provider.errorMessage ?? 'Rekomendasi gagal dimuat.',
-            onRetry: () => unawaited(provider.retry()),
-          )
-        else
-          ...provider.matches.map((match) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: _MatchCard(
-                  match: match,
-                  onRequest: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const RequestScreen(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.ochreSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.lock_outline_rounded,
+                          color: AppColors.ochreInk),
                     ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Masuk terlebih dahulu untuk menemukan teman belajar',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'Daftar atau masuk dengan akun Firebase agar kami bisa mencocokkan teman belajar sesuai skill dan jadwalmu.',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const AuthScreen()),
+                  ),
+                  icon: const Icon(Icons.login),
+                  label: const Text('Masuk atau daftar dengan Firebase'),
+                ),
+              ],
+            ),
+          ),
+        ] else ...[
+          const SizedBox(height: 16),
+          Builder(
+            builder: (context) {
+              final pending = context
+                      .watch<SentRequestProvider?>()
+                      ?.pendingIncomingCount ??
+                  0;
+              return OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SentRequestsScreen(),
                   ),
                 ),
-              )),
+                icon: Badge.count(
+                  count: pending,
+                  isLabelVisible: pending > 0,
+                  backgroundColor: AppColors.danger,
+                  child: const Icon(Icons.inbox_outlined, size: 18),
+                ),
+                label: Text(pending > 0
+                    ? 'Permintaan masuk & terkirim ($pending baru)'
+                    : 'Permintaan masuk & terkirim'),
+              );
+            },
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: AppColors.pineSoft,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.tune_rounded,
+                      size: 18, color: AppColors.pine),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Text(
+                        firstLearnSkill == null
+                            ? 'Pilih skill yang ingin dipelajari di Profil'
+                            : 'Rekomendasi untuk belajar ${_prettySkill(firstLearnSkill)}',
+                        style: const TextStyle(
+                            color: AppColors.ink,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700))),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          if (provider.state == ViewState.loading)
+            const Center(
+                child: Padding(
+                    padding: EdgeInsets.all(28),
+                    child: CircularProgressIndicator()))
+          else if (provider.state == ViewState.empty)
+            _EmptyRecommendations(
+              message: provider.emptyMessage ?? 'Belum ada teman yang cocok.',
+            )
+          else if (provider.state == ViewState.error)
+            _DiscoveryError(
+              message: provider.errorMessage ?? 'Rekomendasi gagal dimuat.',
+              onRetry: () => unawaited(provider.retry()),
+            )
+          else
+            ...provider.matches.map((match) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _MatchCard(
+                    match: match,
+                    onRequest: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const RequestScreen(),
+                      ),
+                    ),
+                  ),
+                )),
+        ],
       ],
     );
   }
@@ -402,23 +691,34 @@ class _MatchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = match.user;
     return Container(
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFEFA),
-        border: Border.all(color: const Color(0xFFE5E8DF)),
-        borderRadius: BorderRadius.circular(8),
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: const Color(0xFFFFE7C1),
-                child: Text(user.name.substring(0, 1),
-                    style: const TextStyle(
-                        color: Color(0xFF754C1E), fontWeight: FontWeight.w800)),
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.ochreSoft,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: const Color(0xFFEBD3A9)),
+                ),
+                child: Text(
+                  user.name.isEmpty ? '?' : user.name.substring(0, 1),
+                  style: const TextStyle(
+                    color: AppColors.ochreInk,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -429,82 +729,122 @@ class _MatchCard extends StatelessWidget {
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
-                              color: Color(0xFF193A36))),
+                              letterSpacing: -0.2,
+                              color: AppColors.ink)),
                       const SizedBox(height: 3),
                       Text(user.major,
                           style: const TextStyle(
-                              fontSize: 12, color: Color(0xFF68736E))),
+                              fontSize: 12.5, color: AppColors.inkMuted)),
                     ]),
               ),
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('${match.displayPercent}%',
-                    style: const TextStyle(
-                        color: Color(0xFF1F6B57),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800)),
-                const Text('KECOCOKAN',
-                    style: TextStyle(
-                        color: Color(0xFF68736E),
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6)),
-              ]),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.pineSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '${match.displayPercent}%',
+                      style: const TextStyle(
+                        color: AppColors.pine,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        height: 1.05,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const Text(
+                      'KECOCOKAN',
+                      style: TextStyle(
+                        color: AppColors.inkMuted,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          const Divider(),
+          const SizedBox(height: 12),
           Row(children: [
-            const Icon(Icons.star_rounded, color: Color(0xFFE9A64A), size: 18),
+            const Icon(Icons.star_rounded, color: AppColors.ochre, size: 18),
             const SizedBox(width: 4),
             Text(
                 user.ratingCount == 0
                     ? 'Belum ada ulasan'
                     : user.rating.toStringAsFixed(1),
-                style:
-                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink)),
             const SizedBox(width: 8),
-            const Text('·'),
+            const Text('·', style: TextStyle(color: AppColors.inkMuted)),
             const SizedBox(width: 8),
+            Icon(
+              user.learningMode == 'offline'
+                  ? Icons.place_outlined
+                  : Icons.laptop_mac_outlined,
+              size: 14,
+              color: AppColors.inkMuted,
+            ),
+            const SizedBox(width: 4),
             Text(
                 user.learningMode == 'online'
                     ? 'Online'
                     : user.learningMode == 'offline'
                         ? 'Tatap muka'
                         : 'Fleksibel',
-                style: const TextStyle(fontSize: 12, color: Color(0xFF68736E))),
+                style:
+                    const TextStyle(fontSize: 12.5, color: AppColors.inkMuted)),
           ]),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(
               spacing: 7,
               runSpacing: 7,
               children: user.teachSkillIds
                   .map((skill) => _SkillTag(
-                      label: 'Mengajar  ·  ${_prettySkill(skill)}',
-                      color: const Color(0xFFE9E5D7)))
+                      label: 'Mengajar · ${_prettySkill(skill)}',
+                      color: AppColors.surfaceMuted,
+                      dotColor: AppColors.ochre))
                   .toList()),
           if (match.isTwoWay) ...[
-            const SizedBox(height: 13),
-            const Row(children: [
-              Icon(Icons.swap_horiz, size: 17, color: Color(0xFF1F6B57)),
-              SizedBox(width: 5),
-              Text('Pertukaran dua arah',
-                  style: TextStyle(
-                      color: Color(0xFF1F6B57),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12))
-            ]),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.pineSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.swap_horiz_rounded,
+                      size: 16, color: AppColors.pine),
+                  SizedBox(width: 6),
+                  Text('Pertukaran dua arah',
+                      style: TextStyle(
+                          color: AppColors.pine,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12))
+                ],
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton.icon(
+            child: FilledButton.icon(
               onPressed: onRequest,
-              icon: const Icon(Icons.person_add_alt_1, size: 17),
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
               label: const Text('Kirim permintaan'),
-              style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1F6B57),
-                  side: const BorderSide(color: Color(0xFF9CB9A8)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6))),
             ),
           ),
         ],
@@ -552,16 +892,19 @@ class _ProfilePageState extends State<_ProfilePage> {
     final profile = auth.user == null
         ? null
         : profileProvider?.profileForUser(auth.user!.uid);
+    final isGuest = auth.user == null;
     final savedName = profile?.name.trim();
     final authName = auth.user?.displayName?.trim();
     final emailName = auth.user?.email?.split('@').first.trim();
-    final displayName = savedName?.isNotEmpty == true
-        ? savedName!
-        : authName?.isNotEmpty == true
-            ? authName!
-            : emailName?.isNotEmpty == true
-                ? emailName!
-                : user.name;
+    final displayName = isGuest
+        ? 'Mode Tamu'
+        : savedName?.isNotEmpty == true
+            ? savedName!
+            : authName?.isNotEmpty == true
+                ? authName!
+                : emailName?.isNotEmpty == true
+                    ? emailName!
+                    : 'Pengguna';
     final photoBelongsToCurrentUser =
         profilePhoto.isActiveForUser(auth.user?.uid);
     final photoBytes =
@@ -574,152 +917,259 @@ class _ProfilePageState extends State<_ProfilePage> {
         .whereType<String>()
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
-    final education = profile == null
-        ? auth.user == null
-            ? '${user.major} · ${user.university}'
-            : profileProvider?.isLoading == true
+    final education = isGuest
+        ? 'Belum masuk ke akun Firebase'
+        : profile == null
+            ? profileProvider?.isLoading == true
                 ? 'Memuat profil...'
                 : 'Lengkapi kampus dan program studi'
-        : profileEducation.isEmpty
-            ? 'Lengkapi kampus dan program studi'
-            : profileEducation;
+            : profileEducation.isEmpty
+                ? 'Lengkapi kampus dan program studi'
+                : profileEducation;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 30, 22, 32),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       children: [
         const Text('Profil',
             style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF193A36))),
-        const SizedBox(height: 26),
-        Semantics(
-          label: photoBytes == null
-              ? 'Foto profil belum dipilih'
-              : 'Foto profil tersimpan di perangkat',
-          image: photoBytes != null,
-          child: CircleAvatar(
-            radius: 38,
-            backgroundColor: const Color(0xFFDCE9DE),
-            foregroundImage:
-                photoBytes == null ? null : MemoryImage(photoBytes),
-            child: photoBytes == null
-                ? Text(displayName.isEmpty ? '?' : displayName.substring(0, 1),
-                    style: const TextStyle(
-                        fontSize: 28,
-                        color: Color(0xFF1F6B57),
-                        fontWeight: FontWeight.w800))
-                : null,
+                letterSpacing: -0.5,
+                color: AppColors.ink)),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
           ),
-        ),
-        const SizedBox(height: 14),
-        Center(
-            child: Text(displayName,
-                style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF193A36)))),
-        const SizedBox(height: 5),
-        Center(child: Text(education, textAlign: TextAlign.center)),
-        const SizedBox(height: 30),
-        const _SectionHeading(title: 'Bisa mengajar'),
-        const SizedBox(height: 10),
-        Wrap(
-            spacing: 8,
-            children: user.teachSkillIds
-                .map((skill) => _SkillTag(
-                    label: _prettySkill(skill), color: const Color(0xFFE9E5D7)))
-                .toList()),
-        const SizedBox(height: 24),
-        const _SectionHeading(title: 'Ingin belajar'),
-        const SizedBox(height: 10),
-        Wrap(
-            spacing: 8,
-            children: user.learnSkillIds
-                .map((skill) => _SkillTag(
-                    label: _prettySkill(skill), color: const Color(0xFFDCE9DE)))
-                .toList()),
-        const SizedBox(height: 24),
-        ListTile(
-            leading: Icon(Icons.schedule_outlined),
-            title: Text('Ketersediaan'),
-            subtitle: Text(
-              user.availability.isEmpty
-                  ? 'Belum diatur'
-                  : user.availability
-                      .map((slot) => supportedAvailabilityLabels[slot] ?? slot)
-                      .join(', '),
-            )),
-        ListTile(
-            leading: Icon(Icons.laptop_mac_outlined),
-            title: Text('Mode belajar'),
-            subtitle: Text(switch (user.learningMode) {
-              'offline' => 'Tatap muka',
-              'flexible' => 'Fleksibel',
-              _ => 'Online',
-            })),
-        const SizedBox(height: 12),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            photoStatus ??
-                'Foto profil kamera hanya disimpan di perangkat/browser ini; foto tidak diunggah.',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF68736E)),
-          ),
-        ),
-        if (photoError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                photoError,
-                style: const TextStyle(color: Color(0xFFB3261E)),
+          child: Column(
+            children: [
+              Semantics(
+                label: photoBytes == null
+                    ? 'Foto profil belum dipilih'
+                    : 'Foto profil tersimpan di perangkat',
+                image: photoBytes != null,
+                child: CircleAvatar(
+                  radius: 40,
+                  backgroundColor: AppColors.pineSoft,
+                  foregroundImage:
+                      photoBytes == null ? null : MemoryImage(photoBytes),
+                  child: photoBytes == null
+                      ? (isGuest
+                          ? const Icon(Icons.person_outline_rounded,
+                              size: 36, color: AppColors.pine)
+                          : Text(
+                              displayName.isEmpty
+                                  ? '?'
+                                  : displayName.substring(0, 1).toUpperCase(),
+                              style: const TextStyle(
+                                  fontSize: 28,
+                                  color: AppColors.pine,
+                                  fontWeight: FontWeight.w800)))
+                      : null,
+                ),
               ),
+              const SizedBox(height: 14),
+              Text(displayName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      color: AppColors.ink)),
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  education,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkMuted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isGuest) ...[
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceWarm,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFEBD3A9)),
+            ),
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lock_outline_rounded,
+                    size: 20, color: AppColors.ochreInk),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Masuk atau daftar terlebih dahulu untuk mengisi profil kampus, memilih skill, mengatur ketersediaan, dan mengirim permintaan belajar.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.ochreInk,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
-              ? null
-              : profilePhoto.capture,
-          icon: profilePhoto.isLoading
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.camera_alt_outlined),
-          label: Text(profilePhoto.isLoading
-              ? 'Menyiapkan foto...'
-              : 'Ambil foto profil'),
-        ),
-        if (photoBytes != null)
-          TextButton.icon(
-            onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
-                ? null
-                : profilePhoto.removePhoto,
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Hapus foto lokal'),
-          ),
-        const SizedBox(height: 18),
-        if (auth.user == null)
-          OutlinedButton.icon(
+          const SizedBox(height: 18),
+          FilledButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
             ),
             icon: const Icon(Icons.login),
             label: const Text('Masuk atau daftar dengan Firebase'),
-          )
-        else ...[
+          ),
+        ] else ...[
+          const SizedBox(height: 22),
+          const _SectionHeading(title: 'Bisa mengajar'),
+          const SizedBox(height: 10),
+          if (user.teachSkillIds.isEmpty)
+            const Text('Belum ada skill mengajar yang dipilih.')
+          else
+            Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: user.teachSkillIds
+                    .map((skill) => _SkillTag(
+                        label: _prettySkill(skill),
+                        color: AppColors.surfaceMuted,
+                        dotColor: AppColors.ochre))
+                    .toList()),
+          const SizedBox(height: 20),
+          const _SectionHeading(title: 'Ingin belajar'),
+          const SizedBox(height: 10),
+          if (user.learnSkillIds.isEmpty)
+            const Text('Belum ada skill belajar yang dipilih.')
+          else
+            Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: user.learnSkillIds
+                    .map((skill) => _SkillTag(
+                        label: _prettySkill(skill),
+                        color: AppColors.pineSoft,
+                        dotColor: AppColors.pine))
+                    .toList()),
+          const SizedBox(height: 22),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.schedule_outlined,
+                          size: 20, color: AppColors.pine),
+                    ),
+                    title: const Text('Ketersediaan',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(
+                      user.availability.isEmpty
+                          ? 'Belum diatur'
+                          : user.availability
+                              .map((slot) =>
+                                  supportedAvailabilityLabels[slot] ?? slot)
+                              .join(', '),
+                    )),
+                const Divider(),
+                ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.laptop_mac_outlined,
+                          size: 20, color: AppColors.pine),
+                    ),
+                    title: const Text('Mode belajar',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(switch (user.learningMode) {
+                      'offline' => 'Tatap muka',
+                      'flexible' => 'Fleksibel',
+                      _ => 'Online',
+                    })),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              photoStatus ??
+                  'Foto profil kamera hanya disimpan di perangkat/browser ini; foto tidak diunggah.',
+              style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+            ),
+          ),
+          if (photoError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  photoError,
+                  style: const TextStyle(color: AppColors.danger),
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
+                ? null
+                : profilePhoto.capture,
+            icon: profilePhoto.isLoading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.camera_alt_outlined),
+            label: Text(profilePhoto.isLoading
+                ? 'Menyiapkan foto...'
+                : 'Ambil foto profil'),
+          ),
+          if (photoBytes != null)
+            TextButton.icon(
+              onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
+                  ? null
+                  : profilePhoto.removePhoto,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Hapus foto lokal'),
+            ),
+          const SizedBox(height: 14),
           if (profileProvider?.errorMessage != null)
             Semantics(
               liveRegion: true,
               child: Text(
                 profileProvider!.errorMessage!,
-                style: const TextStyle(color: Color(0xFFB3261E)),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
           if (profileProvider != null)
-            OutlinedButton.icon(
+            FilledButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => ProfileEditScreen(uid: auth.user!.uid),
@@ -728,16 +1178,18 @@ class _ProfilePageState extends State<_ProfilePage> {
               icon: const Icon(Icons.edit_outlined),
               label: const Text('Edit profil'),
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Center(
-              child: Text('Firebase: ${auth.user!.email ?? auth.user!.uid}')),
-          const SizedBox(height: 8),
+              child: Text('Firebase: ${auth.user!.email ?? auth.user!.uid}',
+                  style: const TextStyle(
+                      fontSize: 12.5, color: AppColors.inkMuted))),
+          const SizedBox(height: 10),
           if (auth.errorMessage != null)
             Semantics(
               liveRegion: true,
               child: Text(
                 auth.errorMessage!,
-                style: const TextStyle(color: Color(0xFFB3261E)),
+                style: const TextStyle(color: AppColors.danger),
               ),
             ),
           OutlinedButton.icon(
@@ -807,31 +1259,355 @@ class _SectionHeading extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF193A36)))),
+                    letterSpacing: -0.2,
+                    color: AppColors.ink))),
         if (action != null)
           TextButton(
               onPressed: onTap,
-              child: Text(action!, style: const TextStyle(fontSize: 12))),
+              child: Text(action!, style: const TextStyle(fontSize: 12.5))),
       ]);
 }
 
 class _SkillTag extends StatelessWidget {
-  const _SkillTag({required this.label, required this.color});
+  const _SkillTag({
+    required this.label,
+    required this.color,
+    this.dotColor = AppColors.pine,
+  });
 
   final String label;
   final Color color;
+  final Color dotColor;
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration:
-            BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
-        child: Text(label,
-            style: const TextStyle(
-                fontSize: 11,
-                color: Color(0xFF3D5147),
-                fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(label,
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
       );
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: AppColors.pineSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, size: 17, color: AppColors.pine),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingRequestAlert extends StatelessWidget {
+  const _PendingRequestAlert({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.ochreSoft,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFEBD3A9)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.ochre,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.notifications_active_outlined,
+                  size: 18, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Kamu punya $count permintaan belajar baru menunggu konfirmasi.',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ochreInk,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.ochreInk),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner({required this.onExplore});
+
+  final VoidCallback onExplore;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(color: AppColors.pine),
+        child: CustomPaint(
+          painter: _HeroGridPainter(),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.pineDark,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF2D856D)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.swap_horiz_rounded,
+                          color: Color(0xFFFFD58A), size: 15),
+                      SizedBox(width: 6),
+                      Text(
+                        'PERTUKARAN SKILL KAMPUS',
+                        style: TextStyle(
+                          color: Color(0xFFFFD58A),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Belajar satu hal baru.\nBagikan yang kamu tahu.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    height: 1.15,
+                    letterSpacing: -0.4,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Skill tumbuh lebih cepat saat dipelajari bersama.',
+                  style: TextStyle(
+                    color: Color(0xFFD8E8DF),
+                    fontSize: 13.5,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: onExplore,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD58A),
+                    foregroundColor: AppColors.ink,
+                    minimumSize: const Size(0, 42),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                  ),
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                  label: const Text('Jelajahi teman belajar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    final center = Offset(size.width - 12, 24);
+    for (final radius in [44.0, 82.0, 120.0]) {
+      canvas.drawCircle(center, radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _StatStrip extends StatelessWidget {
+  const _StatStrip({
+    required this.teachCount,
+    required this.learnCount,
+    required this.topPercent,
+  });
+
+  final int teachCount;
+  final int learnCount;
+  final int? topPercent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _StatCell(
+                value: '$teachCount',
+                label: 'Mengajar',
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: _StatCell(
+                value: '$learnCount',
+                label: 'Dipelajari',
+              ),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: _StatCell(
+                value: topPercent == null ? '-' : '$topPercent%',
+                label: 'Cocok terbaik',
+                highlight: true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCell extends StatelessWidget {
+  const _StatCell({
+    required this.value,
+    required this.label,
+    this.highlight = false,
+  });
+
+  final String value;
+  final String label;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: highlight ? AppColors.pine : AppColors.ink,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.inkMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 String _prettySkill(String skill) => skill
