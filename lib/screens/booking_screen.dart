@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
+import '../providers/auth_provider.dart';
 import '../providers/booking_provider.dart';
 import '../widgets/loading_status.dart';
+import 'auth_screen.dart';
+import 'sent_requests_screen.dart';
 
 class BookingScreen extends StatefulWidget {
   const BookingScreen({super.key});
@@ -25,13 +29,22 @@ class _BookingScreenState extends State<BookingScreen> {
   String? _requestId;
   String _mode = 'online';
   String? _timeError;
+  String? _observedUid;
+  bool _hasObservedAuth = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<BookingProvider>().loadAcceptedSkillSwaps();
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = context.read<AuthProvider?>();
+    final uid = auth?.user?.uid;
+    if (_hasObservedAuth && uid == _observedUid) return;
+    _hasObservedAuth = true;
+    _observedUid = uid;
+    if (auth == null || uid != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.read<BookingProvider>().loadAcceptedSkillSwaps();
+      });
+    }
   }
 
   @override
@@ -46,25 +59,81 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<BookingProvider>();
+    final auth = context.watch<AuthProvider?>();
+    final isGuest = auth != null && auth.user == null;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 26, 22, 34),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 34),
           children: [
             const Text(
               'Jadwalkan sesi',
               style: TextStyle(
-                color: Color(0xFF193A36),
-                fontSize: 27,
+                color: AppColors.ink,
+                fontSize: 28,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             const Text(
                 'Pilih permintaan yang sudah diterima dan atur waktu belajar.'),
             const SizedBox(height: 22),
-            if (provider.state == ViewState.loading)
+            if (isGuest)
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.ochreSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.lock_outline_rounded,
+                              color: AppColors.ochreInk),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'Masuk terlebih dahulu untuk menjadwalkan sesi',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Masuk atau daftar dengan akun Firebase agar kamu bisa mengatur jadwal sesi belajar bersama temanmu.',
+                      style: TextStyle(fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const AuthScreen()),
+                      ),
+                      icon: const Icon(Icons.login),
+                      label: const Text('Masuk atau daftar dengan Firebase'),
+                    ),
+                  ],
+                ),
+              )
+            else if (provider.state == ViewState.loading)
               const Padding(
                 padding: EdgeInsets.all(36),
                 child: LoadingStatus(message: 'Memuat permintaan diterima...'),
@@ -75,7 +144,21 @@ class _BookingScreenState extends State<BookingScreen> {
                 onRetry: provider.loadAcceptedSkillSwaps,
               )
             else if (provider.state == ViewState.empty)
-              const _BookingEmptyState()
+              _BookingEmptyState(
+                showRequestsButton: auth != null,
+                onOpenRequests: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SentRequestsScreen(),
+                    ),
+                  );
+                  if (context.mounted) {
+                    await context
+                        .read<BookingProvider>()
+                        .loadAcceptedSkillSwaps();
+                  }
+                },
+              )
             else
               _buildForm(provider),
           ],
@@ -86,7 +169,10 @@ class _BookingScreenState extends State<BookingScreen> {
 
   Widget _buildForm(BookingProvider provider) {
     final swaps = provider.acceptedSkillSwaps;
-    if (_requestId == null && swaps.isNotEmpty) _requestId = swaps.first.id;
+    if (swaps.isNotEmpty &&
+        (_requestId == null || !swaps.any((s) => s.id == _requestId))) {
+      _requestId = swaps.first.id;
+    }
 
     return Form(
       key: _formKey,
@@ -382,7 +468,7 @@ class _BookingScreenState extends State<BookingScreen> {
     }
 
     setState(() => _timeError = null);
-    await provider.submitBooking(
+    final success = await provider.submitBooking(
       SessionBookingDraft(
         requestId: swap.id,
         skillId: swap.skillId,
@@ -403,6 +489,13 @@ class _BookingScreenState extends State<BookingScreen> {
             : null,
       ),
     );
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sesi berhasil dijadwalkan dan tersimpan.'),
+        ),
+      );
+    }
   }
 
   DateTime _combine(DateTime date, TimeOfDay time) =>
@@ -435,16 +528,34 @@ class _BookingErrorState extends StatelessWidget {
 }
 
 class _BookingEmptyState extends StatelessWidget {
-  const _BookingEmptyState();
+  const _BookingEmptyState({
+    this.showRequestsButton = false,
+    this.onOpenRequests,
+  });
+
+  final bool showRequestsButton;
+  final VoidCallback? onOpenRequests;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.symmetric(vertical: 30),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 30),
         child: Column(
           children: [
-            Icon(Icons.event_busy_outlined, size: 38, color: Color(0xFF68736E)),
-            SizedBox(height: 10),
-            Text('Belum ada permintaan yang diterima untuk dijadwalkan.'),
+            const Icon(Icons.event_busy_outlined,
+                size: 38, color: AppColors.inkMuted),
+            const SizedBox(height: 10),
+            const Text(
+              'Belum ada permintaan yang diterima untuk dijadwalkan.',
+              textAlign: TextAlign.center,
+            ),
+            if (showRequestsButton && onOpenRequests != null) ...[
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: onOpenRequests,
+                icon: const Icon(Icons.inbox_outlined, size: 18),
+                label: const Text('Lihat permintaan masuk'),
+              ),
+            ],
           ],
         ),
       );

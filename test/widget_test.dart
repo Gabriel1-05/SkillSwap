@@ -53,7 +53,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Halo, Gabriel.'), findsOneWidget);
+    expect(find.text('Halo, Tamu.'), findsOneWidget);
     expect(find.text('Temukan'), findsOneWidget);
   });
 

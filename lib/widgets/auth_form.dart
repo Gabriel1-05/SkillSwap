@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/utils/validators.dart';
 
 /// Renders the login and account creation fields and their UI status.
@@ -34,71 +35,133 @@ class AuthForm extends StatelessWidget {
   Widget build(BuildContext context) => Form(
         key: formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 30),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
           children: [
-            const Icon(
-              Icons.swap_horiz_rounded,
-              color: Color(0xFF1F6B57),
-              size: 48,
-            ),
-            const SizedBox(height: 18),
-            Text(
-              isRegister ? 'Buat akun baru' : 'Selamat datang kembali',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isRegister
-                  ? 'Mulai temukan teman belajar yang cocok.'
-                  : 'Masuk untuk melanjutkan perjalanan belajar.',
-            ),
-            const SizedBox(height: 30),
-            if (isRegister) ...[
-              _buildNameField(),
-              const SizedBox(height: 14),
-            ],
-            _buildEmailField(),
-            const SizedBox(height: 14),
-            _buildPasswordField(),
-            if (errorMessage != null) ...[
-              const SizedBox(height: 14),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  errorMessage!,
-                  style: const TextStyle(color: Color(0xFFB3261E)),
-                ),
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
               ),
-            ],
-            const SizedBox(height: 22),
-            _buildSubmitButton(),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: isLoading ? null : onToggleMode,
-              child: Text(
-                isRegister
-                    ? 'Sudah punya akun? Masuk'
-                    : 'Belum punya akun? Daftar',
-              ),
-            ),
-            if (!isRegister)
-              TextButton(
-                onPressed: isLoading ? null : onResetPassword,
-                child: const Text('Lupa kata sandi?'),
-              ),
-            if (isLoading)
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    isRegister
-                        ? 'Sedang membuat akun...'
-                        : 'Sedang memproses permintaan autentikasi.',
-                    textAlign: TextAlign.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: AppColors.pine,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.swap_horiz_rounded,
+                          color: Color(0xFFFFD58A),
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'SKILLSWAP',
+                              style: TextStyle(
+                                color: AppColors.pine,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            Text(
+                              'Peer Learning Kampus',
+                              style: TextStyle(
+                                color: AppColors.inkMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 22),
+                  Text(
+                    isRegister ? 'Buat akun baru' : 'Selamat datang kembali',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isRegister
+                        ? 'Mulai temukan teman belajar yang cocok.'
+                        : 'Masuk untuk melanjutkan perjalanan belajar.',
+                  ),
+                  const SizedBox(height: 24),
+                  if (isRegister) ...[
+                    _buildNameField(),
+                    const SizedBox(height: 14),
+                  ],
+                  _buildEmailField(),
+                  const SizedBox(height: 14),
+                  _buildPasswordField(),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 14),
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFE9E7),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFF1C0BC)),
+                        ),
+                        child: Text(
+                          errorMessage!,
+                          style: const TextStyle(
+                            color: AppColors.danger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  _buildSubmitButton(),
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: isLoading ? null : onToggleMode,
+                    child: Text(
+                      isRegister
+                          ? 'Sudah punya akun? Masuk'
+                          : 'Belum punya akun? Daftar',
+                    ),
+                  ),
+                  if (!isRegister)
+                    TextButton(
+                      onPressed: isLoading ? null : onResetPassword,
+                      child: const Text('Lupa kata sandi?'),
+                    ),
+                  if (isLoading)
+                    Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          isRegister
+                              ? 'Sedang membuat akun...'
+                              : 'Sedang memproses permintaan autentikasi.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       );

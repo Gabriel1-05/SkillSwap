@@ -11,11 +11,14 @@ class BookingProvider extends ChangeNotifier {
     required SkillSwapRepository repository,
     LocationCaptureService locationService =
         const GeolocatorLocationCaptureService(),
+    Future<List<AcceptedSkillSwap>> Function()? acceptedSwapsLoader,
   })  : _repository = repository,
-        _locationService = locationService;
+        _locationService = locationService,
+        _acceptedSwapsLoader = acceptedSwapsLoader;
 
   final SkillSwapRepository _repository;
   final LocationCaptureService _locationService;
+  final Future<List<AcceptedSkillSwap>> Function()? _acceptedSwapsLoader;
   List<AcceptedSkillSwap> acceptedSkillSwaps = [];
   ViewState state = ViewState.idle;
   bool isSubmitting = false;
@@ -66,7 +69,8 @@ class BookingProvider extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      final loadedSwaps = await _repository.getAcceptedSkillSwaps();
+      final loadedSwaps = await (_acceptedSwapsLoader?.call() ??
+          _repository.getAcceptedSkillSwaps());
       if (generation != _acceptedSwapsLoadGeneration) return;
       acceptedSkillSwaps = loadedSwaps;
       state = acceptedSkillSwaps.isEmpty ? ViewState.empty : ViewState.loaded;
