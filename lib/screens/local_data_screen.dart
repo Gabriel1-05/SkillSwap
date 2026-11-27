@@ -16,11 +16,14 @@
 /// ============================================================
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/workflow_models.dart';
+import '../providers/auth_provider.dart';
 import '../providers/local_data_provider.dart';
 import '../widgets/loading_status.dart';
 
@@ -34,14 +37,13 @@ class LocalDataScreen extends StatefulWidget {
 class _LocalDataScreenState extends State<LocalDataScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  String? _scheduledUserId;
+  bool _hasScheduledUser = false;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<LocalDataProvider>().loadAll();
-    });
   }
 
   @override
@@ -53,6 +55,11 @@ class _LocalDataScreenState extends State<LocalDataScreen>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<LocalDataProvider>();
+    final userId = context.watch<AuthProvider?>()?.user?.uid;
+    if (!provider.isScopedToUser(userId)) {
+      _scheduleLoadForUser(userId);
+      return const LoadingStatus(message: 'Memuat data lokal...');
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,6 +305,18 @@ class _LocalDataScreenState extends State<LocalDataScreen>
         ),
       ],
     );
+  }
+
+  void _scheduleLoadForUser(String? userId) {
+    if (_hasScheduledUser && _scheduledUserId == userId) return;
+    _hasScheduledUser = true;
+    _scheduledUserId = userId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || context.read<AuthProvider?>()?.user?.uid != userId) {
+        return;
+      }
+      unawaited(context.read<LocalDataProvider>().loadAll());
+    });
   }
 }
 

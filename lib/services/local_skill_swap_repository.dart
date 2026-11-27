@@ -41,9 +41,13 @@ class StorageKeys {
 ///
 /// Semua data tetap persist setelah app di-restart.
 class LocalSkillSwapRepository implements SkillSwapRepository {
-  LocalSkillSwapRepository(this._storage);
+  LocalSkillSwapRepository(
+    this._storage, {
+    String? Function()? currentUserId,
+  }) : _currentUserId = currentUserId;
 
   final LocalStorageService _storage;
+  final String? Function()? _currentUserId;
 
   /// Seed data awal hanya ketika collection belum pernah dibuat.
   Future<void> initialize() async {
@@ -106,14 +110,16 @@ class LocalSkillSwapRepository implements SkillSwapRepository {
   /// Membaca semua request yang sudah dibuat user dari local storage.
   @override
   Future<List<SkillSwapRequestDraft>> getCreatedRequests() async {
-    final items = _storage.getItems(StorageKeys.createdRequests);
+    final collection = _userCollection(StorageKeys.createdRequests);
+    final items = _storage.getItems(collection);
     return items.map((json) => SkillSwapRequestDraft.fromJson(json)).toList();
   }
 
   /// Membaca semua booking yang sudah dibuat user dari local storage.
   @override
   Future<List<SessionBookingDraft>> getCreatedBookings() async {
-    final items = _storage.getItems(StorageKeys.createdBookings);
+    final collection = _userCollection(StorageKeys.createdBookings);
+    final items = _storage.getItems(collection);
     return items.map((json) => SessionBookingDraft.fromJson(json)).toList();
   }
 
@@ -121,15 +127,17 @@ class LocalSkillSwapRepository implements SkillSwapRepository {
 
   @override
   Future<void> createRequest(SkillSwapRequestDraft request) async {
+    final collection = _userCollection(StorageKeys.createdRequests);
     await Future<void>.delayed(const Duration(milliseconds: 150));
-    await _storage.addItem(StorageKeys.createdRequests, request.toJson());
+    await _storage.addItem(collection, request.toJson());
   }
 
   @override
   Future<void> createBooking(SessionBookingDraft booking) async {
+    final collection = _userCollection(StorageKeys.createdBookings);
     await Future<void>.delayed(const Duration(milliseconds: 150));
     _validateBooking(booking);
-    await _storage.addItem(StorageKeys.createdBookings, booking.toJson());
+    await _storage.addItem(collection, booking.toJson());
   }
 
   void _validateBooking(SessionBookingDraft booking) {
@@ -168,16 +176,16 @@ class LocalSkillSwapRepository implements SkillSwapRepository {
   /// Memperbarui request pada index tertentu di local storage.
   @override
   Future<void> updateRequest(int index, SkillSwapRequestDraft request) async {
-    await _storage.updateItem(
-        StorageKeys.createdRequests, index, request.toJson());
+    final collection = _userCollection(StorageKeys.createdRequests);
+    await _storage.updateItem(collection, index, request.toJson());
   }
 
   /// Memperbarui booking pada index tertentu di local storage.
   @override
   Future<void> updateBooking(int index, SessionBookingDraft booking) async {
+    final collection = _userCollection(StorageKeys.createdBookings);
     _validateBooking(booking);
-    await _storage.updateItem(
-        StorageKeys.createdBookings, index, booking.toJson());
+    await _storage.updateItem(collection, index, booking.toJson());
   }
 
   // ----- DELETE -----
@@ -185,13 +193,15 @@ class LocalSkillSwapRepository implements SkillSwapRepository {
   /// Menghapus request pada index tertentu dari local storage.
   @override
   Future<void> deleteRequest(int index) async {
-    await _storage.deleteItem(StorageKeys.createdRequests, index);
+    final collection = _userCollection(StorageKeys.createdRequests);
+    await _storage.deleteItem(collection, index);
   }
 
   /// Menghapus booking pada index tertentu dari local storage.
   @override
   Future<void> deleteBooking(int index) async {
-    await _storage.deleteItem(StorageKeys.createdBookings, index);
+    final collection = _userCollection(StorageKeys.createdBookings);
+    await _storage.deleteItem(collection, index);
   }
 
   // ----- CLEAR ALL -----
@@ -199,9 +209,17 @@ class LocalSkillSwapRepository implements SkillSwapRepository {
   /// Menghapus semua data lokal (untuk testing/reset).
   @override
   Future<void> clearAllData() async {
+    final requestCollection = _userCollection(StorageKeys.createdRequests);
+    final bookingCollection = _userCollection(StorageKeys.createdBookings);
     await _storage.clearCollection(StorageKeys.candidates);
     await _storage.clearCollection(StorageKeys.acceptedSwaps);
-    await _storage.clearCollection(StorageKeys.createdRequests);
-    await _storage.clearCollection(StorageKeys.createdBookings);
+    await _storage.clearCollection(requestCollection);
+    await _storage.clearCollection(bookingCollection);
+  }
+
+  String _userCollection(String collection) {
+    final userId = _currentUserId?.call()?.trim();
+    if (userId == null || userId.isEmpty) return '${collection}_guest';
+    return '${collection}_user_$userId';
   }
 }

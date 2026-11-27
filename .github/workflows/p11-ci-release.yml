@@ -1,0 +1,159 @@
+name: P11 CI and release
+
+on:
+  push:
+    branches: [v1.0_dev, V1.1]
+  pull_request:
+    branches: [v1.0_dev, V1.1]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Analyze, run 200 tests, and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Android build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter packages
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-pub
+
+      - name: Run unit and widget tests
+        run: flutter test --no-pub --reporter expanded
+
+      - name: Build Android test APK
+        run: flutter build apk --debug --no-pub
+
+      - name: Build Flutter web release
+        run: flutter build web --release --no-pub
+
+      - name: Save test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skillswap-android-test-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save web build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: skillswap-web-build
+          path: build/web
+          if-no-files-found: error
+          retention-days: 14
+
+  firestore-rules:
+    name: Verify Firestore security rules in emulators
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Test Firestore rules
+        run: firebase emulators:exec --project demo-skillswap --config firebase.test.json --only auth,firestore "node test/firestore_rules_test.mjs"
+
+  deploy-firestore-rules:
+    name: Deploy verified Firestore rules
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/v1.0_dev' || github.ref == 'refs/heads/V1.1')
+    needs: [verify, firestore-rules]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: skillswap-3c1f9
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SKILLSWAP_3C1F9 }}
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Deploy Firestore rules after passing tests
+        run: firebase deploy --only firestore:rules --project skillswap-3c1f9 --non-interactive
+
+  deploy-preview:
+    name: Deploy v1.0_dev preview
+    if: github.event_name == 'push' && github.ref == 'refs/heads/v1.0_dev'
+    needs: [verify, firestore-rules, deploy-firestore-rules]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download verified web build
+        uses: actions/download-artifact@v4
+        with:
+          name: skillswap-web-build
+          path: build/web
+
+      - name: Deploy preview channel for testing
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SKILLSWAP_3C1F9 }}
+          projectId: skillswap-3c1f9
+          channelId: v1-0-dev
+          expires: 30d
+
+  deploy-live:
+    name: Deploy V1.1 to Firebase Hosting live
+    if: github.event_name == 'push' && github.ref == 'refs/heads/V1.1'
+    needs: [verify, firestore-rules, deploy-firestore-rules]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download verified web build
+        uses: actions/download-artifact@v4
+        with:
+          name: skillswap-web-build
+          path: build/web
+
+      - name: Deploy verified V1.1 build to live
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SKILLSWAP_3C1F9 }}
+          projectId: skillswap-3c1f9
+          channelId: live

@@ -16,29 +16,51 @@ import '../models/workflow_models.dart';
 import '../services/skill_swap_repository.dart';
 
 class LocalDataProvider extends ChangeNotifier {
-  LocalDataProvider({required SkillSwapRepository repository})
-      : _repository = repository;
+  LocalDataProvider({
+    required SkillSwapRepository repository,
+    String? Function()? currentUserId,
+  })  : _repository = repository,
+        _currentUserId = currentUserId;
 
   final SkillSwapRepository _repository;
+  final String? Function()? _currentUserId;
 
   List<SkillSwapRequestDraft> requests = [];
   List<SessionBookingDraft> bookings = [];
   bool isLoading = false;
   String? errorMessage;
   String? successMessage;
+  int _loadGeneration = 0;
+  String? _activeUserId;
+  bool _hasActiveUserScope = false;
+
+  bool isScopedToUser(String? userId) =>
+      _hasActiveUserScope && _activeUserId == _normalizeUserId(userId);
 
   // ===== READ =====
   /// Memuat semua data request & booking dari local storage.
   Future<void> loadAll() async {
-    if (isLoading) return;
+    final userId = _normalizeUserId(_currentUserId?.call());
+    final generation = ++_loadGeneration;
+    if (!_hasActiveUserScope || _activeUserId != userId) {
+      _activeUserId = userId;
+      _hasActiveUserScope = true;
+      requests = [];
+      bookings = [];
+    }
     isLoading = true;
     errorMessage = null;
     successMessage = null;
     notifyListeners();
     try {
-      requests = await _repository.getCreatedRequests();
-      bookings = await _repository.getCreatedBookings();
+      final loadedRequests = await _repository.getCreatedRequests();
+      if (!_isCurrentLoad(generation, userId)) return;
+      final loadedBookings = await _repository.getCreatedBookings();
+      if (!_isCurrentLoad(generation, userId)) return;
+      requests = loadedRequests;
+      bookings = loadedBookings;
     } catch (error, stackTrace) {
+      if (!_isCurrentLoad(generation, userId)) return;
       AppLogger.error(
         'local_data.load.failed',
         error: error,
@@ -46,8 +68,10 @@ class LocalDataProvider extends ChangeNotifier {
       );
       errorMessage = 'Data lokal gagal dimuat. Coba lagi.';
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -96,6 +120,15 @@ class LocalDataProvider extends ChangeNotifier {
     String failureMessage,
     String successMessage,
   ) async {
+    final userId = _normalizeUserId(_currentUserId?.call());
+    if (!isScopedToUser(userId)) {
+      await loadAll();
+      if (!isScopedToUser(userId)) return;
+    }
+    if (_currentUserId != null &&
+        _normalizeUserId(_currentUserId()) != userId) {
+      return;
+    }
     errorMessage = null;
     String? mutationError;
     try {
@@ -109,6 +142,7 @@ class LocalDataProvider extends ChangeNotifier {
       mutationError = '$failureMessage. Coba lagi.';
     }
     await loadAll();
+    if (_normalizeUserId(_currentUserId?.call()) != userId) return;
     if (mutationError != null) {
       errorMessage = mutationError;
       notifyListeners();
@@ -116,5 +150,14 @@ class LocalDataProvider extends ChangeNotifier {
       this.successMessage = successMessage;
       notifyListeners();
     }
+  }
+
+  bool _isCurrentLoad(int generation, String? userId) =>
+      generation == _loadGeneration &&
+      (_currentUserId == null || _normalizeUserId(_currentUserId()) == userId);
+
+  String? _normalizeUserId(String? userId) {
+    final normalized = userId?.trim();
+    return normalized == null || normalized.isEmpty ? null : normalized;
   }
 }

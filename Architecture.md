@@ -4,7 +4,7 @@ Dokumen ini menjelaskan arsitektur teknis aplikasi **SkillSwap**, lanjutan dari 
 
 > Catatan: Arsitektur ini sengaja dibuat **sederhana** (bukan full Clean Architecture dengan banyak abstraction layer) agar realistis dikerjakan dalam 12 pertemuan, sambil tetap terstruktur dan mudah dikembangkan.
 
-> Status implementasi: fondasi Flutter, matching, auth dasar, request SkillSwap, dan booking sesi sudah tersedia. Request dan booking saat ini memakai repository in-memory untuk demonstrasi state; data tidak persisten dan belum terhubung ke Firestore. Chat, onboarding lengkap, dan review masih dikerjakan bertahap.
+> Status implementasi: profil akun dan daftar request terkirim tersimpan di Firestore; profil rekomendasi dipisah ke koleksi `public_profiles` yang hanya berisi data profil untuk pencarian. Draft request/booking serta foto profil tersimpan lokal per akun. Data rekomendasi tanpa login tetap berupa data contoh. Chat, onboarding lengkap, dan review belum tersedia.
 
 ## Daftar Isi
 
@@ -482,8 +482,8 @@ Slot availability: `{mon,tue,wed,thu,fri,sat,sun}_{morning,afternoon,evening}`, 
 | id | string | |
 | sender_id | string | |
 | receiver_id | string | |
-| teach_skill | string | skill_id yang diajarkan pengirim |
-| learn_skill | string | skill_id yang ingin dipelajari pengirim |
+| teach_skill_id | string | skill_id yang diajarkan pengirim |
+| learn_skill_id | string | skill_id yang ingin dipelajari pengirim |
 | message | string | 1–300 karakter |
 | status | string | `pending`, `accepted`, `declined`, `cancelled` |
 | created_at | timestamp | |
@@ -538,7 +538,7 @@ Firestore tidak memiliki *unique constraint*, sehingga keunikan dijaga lewat doc
 | Satu skill hanya satu kali per tipe per pengguna | Document id `{userId}_{skillId}_{type}` |
 | Skill tidak boleh di daftar `teach` dan `learn` sekaligus (BR-03) | Dicek di `saveUserSkills` sebelum menulis |
 | Satu review per sesi per reviewer (BR-12) | Document id `{sessionId}_{reviewerId}`, dan rules menolak id yang berbeda |
-| Tidak ada request aktif duplikat (BR-05) | Query `sender_id`, `receiver_id`, `teach_skill`, `learn_skill`, `status in [pending, accepted]` sebelum `create` |
+| Tidak ada request aktif duplikat (BR-05) | Query `sender_id`, `receiver_id`, `teach_skill_id`, `learn_skill_id`, `status in [pending, accepted]` sebelum `create` |
 | Request ke diri sendiri (BR-04) | Dicek di service dan di rules |
 | Penulisan banyak dokumen sekaligus | `WriteBatch` untuk review + update rating, dan untuk penyelesaian sesi + `total_sessions` |
 | Tidak ada penghapusan data (BR-14) | Rules menolak `delete` pada requests, sessions, messages, reviews |

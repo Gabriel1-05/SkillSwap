@@ -23,6 +23,7 @@ class WorkflowTestRepository implements SkillSwapRepository {
   ];
 
   int candidateLoadFailures = 0;
+  int candidateLoadCount = 0;
   int bookingLoadFailures = 0;
   Completer<List<RequestCandidate>>? candidateLoadGate;
   Completer<List<AcceptedSkillSwap>>? bookingLoadGate;
@@ -47,6 +48,7 @@ class WorkflowTestRepository implements SkillSwapRepository {
 
   @override
   Future<List<RequestCandidate>> getRequestCandidates() async {
+    candidateLoadCount++;
     if (candidateLoadGate != null) return candidateLoadGate!.future;
     if (candidateLoadFailures > 0) {
       candidateLoadFailures--;

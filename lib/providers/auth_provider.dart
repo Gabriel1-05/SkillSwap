@@ -47,8 +47,17 @@ class AuthProvider extends ChangeNotifier {
         user = credential.user;
       });
 
-  Future<bool> register(String email, String password) => _run(() async {
-        final credential = await _authService.register(email, password);
+  Future<bool> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) =>
+      _run(() async {
+        final credential = await _authService.register(
+          email,
+          password,
+          displayName: displayName,
+        );
         user = credential.user;
       });
 

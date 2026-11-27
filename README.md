@@ -737,6 +737,10 @@ skills
 
 Data skill diisi lewat seed (lihat [bagian 22](#22-seed-data)), pengguna tidak dapat membuat skill baru.
 
+## Profil publik untuk rekomendasi
+
+Aplikasi menyimpan salinan profil yang dapat dibaca pengguna masuk di koleksi `public_profiles`. Dokumen hanya berisi `id`, nama, universitas, program studi, skill yang diajarkan/dipelajari, ketersediaan, dan mode belajar. Email, rating, serta data autentikasi tetap berada di koleksi `users` yang hanya dapat dibaca pemilik akun. Data profil publik ditampilkan kepada pengguna yang sudah masuk sebagai rekomendasi, jadi isi informasi yang Anda simpan dengan mempertimbangkan siapa yang dapat melihatnya.
+
 ---
 
 ## User Skills
@@ -774,8 +778,8 @@ requests
 ├── id
 ├── sender_id
 ├── receiver_id
-├── teach_skill         (skill_id yang diajarkan pengirim)
-├── learn_skill         (skill_id yang ingin dipelajari pengirim)
+├── teach_skill_id      (skill_id yang diajarkan pengirim)
+├── learn_skill_id      (skill_id yang ingin dipelajari pengirim)
 ├── message
 ├── status
 └── created_at
@@ -861,11 +865,11 @@ reviews
 | BR-02 | Pengguna belum dapat masuk ke Home sebelum profil lengkap: nama, universitas, program studi, tahun angkatan, minimal 1 skill *Can Teach*, minimal 1 skill *Want to Learn*, minimal 1 slot availability, dan mode pembelajaran. Foto profil opsional. |
 | BR-03 | Satu skill tidak boleh berada di daftar *Can Teach* dan *Want to Learn* sekaligus. Maksimal 10 skill per daftar. |
 | BR-04 | Pengguna tidak dapat mengirim request ke dirinya sendiri. |
-| BR-05 | Tidak boleh ada dua request aktif (`pending` atau `accepted`) dengan kombinasi pengirim, penerima, `teach_skill`, dan `learn_skill` yang sama. |
-| BR-06 | `teach_skill` harus ada di daftar *Can Teach* pengirim, dan `learn_skill` harus ada di daftar *Can Teach* penerima. |
+| BR-05 | Tidak boleh ada dua request aktif (`pending` atau `accepted`) dengan kombinasi pengirim, penerima, `teach_skill_id`, dan `learn_skill_id` yang sama. |
+| BR-06 | `teach_skill_id` harus ada di daftar *Can Teach* pengirim, dan `learn_skill_id` harus ada di daftar *Can Teach* penerima. |
 | BR-07 | Hanya penerima yang dapat menerima atau menolak request, dan hanya pengirim yang dapat membatalkannya. Semua perubahan status hanya dapat dilakukan saat status `pending`. |
 | BR-08 | Chat hanya tersedia untuk request berstatus `accepted`, dan hanya antara pengirim dan penerima request tersebut. |
-| BR-09 | Session hanya dapat dibuat dari request `accepted`. Teacher adalah pengguna yang mengajarkan skill sesi: pengirim jika skill = `teach_skill`, penerima jika skill = `learn_skill`. Satu request dapat memiliki dua session (satu per arah pertukaran). |
+| BR-09 | Session hanya dapat dibuat dari request `accepted`. Teacher adalah pengguna yang mengajarkan skill sesi: pengirim jika skill = `teach_skill_id`, penerima jika skill = `learn_skill_id`. Satu request dapat memiliki dua session (satu per arah pertukaran). |
 | BR-10 | Tanggal dan jam mulai session tidak boleh di masa lalu, jam selesai harus setelah jam mulai. Mode online wajib berisi meeting link berformat URL `http`/`https`. |
 | BR-11 | Perubahan status session mengikuti [diagram status](#14-alur-status). |
 | BR-12 | Review hanya dapat dibuat oleh peserta session berstatus `completed`, ditujukan ke peserta lainnya, dan hanya satu kali per session per reviewer. |

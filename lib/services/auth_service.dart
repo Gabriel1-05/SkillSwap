@@ -27,12 +27,31 @@ class AuthService {
     return FirebaseAuth.instance;
   }
 
-  Future<UserCredential> register(String email, String password) async {
+  Future<UserCredential> register(
+    String email,
+    String password, {
+    String? displayName,
+  }) async {
     try {
-      return await _auth.createUserWithEmailAndPassword(
+      final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
+      final name = displayName?.trim() ?? '';
+      if (name.isNotEmpty && credential.user != null) {
+        try {
+          await credential.user!.updateDisplayName(name);
+        } on Object catch (error, stackTrace) {
+          // Account creation already succeeded. A display-name update failure
+          // must not make the UI report that registration itself failed.
+          AppLogger.warning(
+            'auth.register.display_name_update_failed',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+      return credential;
     } on FirebaseAuthException catch (error, stackTrace) {
       AppLogger.warning(
         'auth.register.firebase_failed',

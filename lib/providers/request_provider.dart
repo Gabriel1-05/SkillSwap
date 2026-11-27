@@ -10,11 +10,14 @@ class RequestProvider extends ChangeNotifier {
   RequestProvider({
     required SkillSwapRepository repository,
     SkillSwapRequestApi? requestApi,
+    Future<List<RequestCandidate>> Function()? candidateLoader,
   })  : _repository = repository,
-        _requestApi = requestApi;
+        _requestApi = requestApi,
+        _candidateLoader = candidateLoader;
 
   final SkillSwapRepository _repository;
   final SkillSwapRequestApi? _requestApi;
+  final Future<List<RequestCandidate>> Function()? _candidateLoader;
   bool get requiresAuthentication => _requestApi != null;
   SkillSwapRequestApi? get requestApi => _requestApi;
   List<RequestCandidate> candidates = [];
@@ -23,15 +26,21 @@ class RequestProvider extends ChangeNotifier {
   String? errorMessage;
   String? submitError;
   bool didSubmit = false;
+  int _candidateLoadGeneration = 0;
 
   Future<void> loadCandidates() async {
+    final generation = ++_candidateLoadGeneration;
     state = ViewState.loading;
     errorMessage = null;
     notifyListeners();
     try {
-      candidates = await _repository.getRequestCandidates();
+      final loadedCandidates = await (_candidateLoader?.call() ??
+          _repository.getRequestCandidates());
+      if (generation != _candidateLoadGeneration) return;
+      candidates = loadedCandidates;
       state = candidates.isEmpty ? ViewState.empty : ViewState.loaded;
     } catch (error, stackTrace) {
+      if (generation != _candidateLoadGeneration) return;
       AppLogger.error(
         'request.candidates.load_failed',
         error: error,
@@ -40,7 +49,7 @@ class RequestProvider extends ChangeNotifier {
       state = ViewState.error;
       errorMessage = 'Rekomendasi belum dapat dimuat.';
     }
-    notifyListeners();
+    if (generation == _candidateLoadGeneration) notifyListeners();
   }
 
   Future<bool> submitRequest(

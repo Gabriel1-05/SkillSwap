@@ -2,7 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../core/utils/validators.dart';
-import '../models/profile_details.dart';
+import '../models/profile_details.dart'
+    show
+        ProfileDetails,
+        supportedAvailabilityLabels,
+        supportedLearningModes,
+        supportedSkillLabels;
 
 abstract interface class ProfileRepository {
   Future<ProfileDetails> loadCurrentProfile();
@@ -13,6 +18,10 @@ abstract interface class ProfileDataSource {
   Future<Map<String, dynamic>?> getProfile(String uid);
   Future<void> createProfile(String uid, Map<String, dynamic> profile);
   Future<void> updateProfile(String uid, Map<String, dynamic> fields);
+}
+
+abstract interface class PublicProfileDataSource {
+  Future<void> savePublicProfile(String uid, Map<String, dynamic> profile);
 }
 
 abstract interface class ProfileIdentity {
@@ -45,7 +54,8 @@ class ProfileRepositoryException implements Exception {
   String toString() => message;
 }
 
-class FirestoreProfileDataSource implements ProfileDataSource {
+class FirestoreProfileDataSource
+    implements ProfileDataSource, PublicProfileDataSource {
   FirestoreProfileDataSource(this._firestore);
 
   final FirebaseFirestore _firestore;
@@ -73,6 +83,18 @@ class FirestoreProfileDataSource implements ProfileDataSource {
   Future<void> updateProfile(String uid, Map<String, dynamic> fields) async {
     try {
       await _firestore.collection('users').doc(uid).update(fields);
+    } on FirebaseException catch (error) {
+      throw ProfileRepositoryException(_messageFor(error, writing: true));
+    }
+  }
+
+  @override
+  Future<void> savePublicProfile(
+    String uid,
+    Map<String, dynamic> profile,
+  ) async {
+    try {
+      await _firestore.collection('public_profiles').doc(uid).set(profile);
     } on FirebaseException catch (error) {
       throw ProfileRepositoryException(_messageFor(error, writing: true));
     }
@@ -141,6 +163,12 @@ class FirestoreProfileRepository implements ProfileRepository {
       } else {
         await _dataSource.updateProfile(uid, profile.toEditableFields());
       }
+      if (_dataSource case final PublicProfileDataSource publicProfileSource) {
+        await publicProfileSource.savePublicProfile(
+          uid,
+          profile.toPublicDocument(uid: uid),
+        );
+      }
     } on ProfileRepositoryException {
       rethrow;
     } on Object {
@@ -166,6 +194,10 @@ class FirestoreProfileRepository implements ProfileRepository {
       name: displayName.isNotEmpty ? displayName : emailName,
       university: '',
       major: '',
+      teachSkillIds: const [],
+      learnSkillIds: const [],
+      availability: const [],
+      learningMode: 'online',
     );
   }
 
@@ -177,6 +209,33 @@ class FirestoreProfileRepository implements ProfileRepository {
     ].whereType<String>();
     if (errors.isNotEmpty) {
       throw ProfileRepositoryException(errors.first);
+    }
+    _validateSkillList(profile.teachSkillIds, 'Skill yang diajarkan');
+    _validateSkillList(profile.learnSkillIds, 'Skill yang ingin dipelajari');
+    final availability = profile.availability;
+    if (availability != null &&
+        (availability.length > supportedAvailabilityLabels.length ||
+            availability.toSet().length != availability.length ||
+            availability.any(
+              (slot) => !supportedAvailabilityLabels.containsKey(slot),
+            ))) {
+      throw const ProfileRepositoryException(
+        'Pilihan waktu belajar tidak valid.',
+      );
+    }
+    final learningMode = profile.learningMode;
+    if (learningMode != null &&
+        !supportedLearningModes.contains(learningMode)) {
+      throw const ProfileRepositoryException('Mode belajar tidak valid.');
+    }
+  }
+
+  void _validateSkillList(List<String>? skills, String label) {
+    if (skills == null) return;
+    if (skills.length > 10 ||
+        skills.toSet().length != skills.length ||
+        skills.any((skill) => !supportedSkillLabels.containsKey(skill))) {
+      throw ProfileRepositoryException('$label tidak valid.');
     }
   }
 }

@@ -58,6 +58,24 @@ function documentPath(uid) {
   return `projects/${projectId}/databases/(default)/documents/users/${encodeURIComponent(uid)}`;
 }
 
+function publicDocumentPath(uid) {
+  return `projects/${projectId}/databases/(default)/documents/public_profiles/${encodeURIComponent(uid)}`;
+}
+
+function publicProfileFields(uid, { extra = {} } = {}) {
+  return {
+    id: { stringValue: uid },
+    name: { stringValue: 'Ayu Lestari' },
+    university: { stringValue: 'Universitas Indonesia' },
+    major: { stringValue: 'Informatika' },
+    teachSkillIds: { arrayValue: { values: [{ stringValue: 'python' }] } },
+    learnSkillIds: { arrayValue: { values: [{ stringValue: 'ui-ux' }] } },
+    availability: { arrayValue: { values: [] } },
+    learningMode: { stringValue: 'online' },
+    ...extra,
+  };
+}
+
 async function expectStatus(label, result, expected) {
   if (result.status !== expected) {
     throw new Error(`${label}: expected HTTP ${expected}, got ${result.status}.`);
@@ -153,4 +171,55 @@ await expectStatus(
   403,
 );
 
-console.log('Firestore profile rules passed: owner scope, field allowlist, protected ratings.');
+const publicPath = publicDocumentPath(owner.localId);
+await expectStatus(
+  'owner creates a public profile without private account fields',
+  await firestoreRequest(
+    `${publicPath.split('/documents/')[0]}/documents/public_profiles?documentId=${encodeURIComponent(owner.localId)}`,
+    {
+      token: owner.idToken,
+      method: 'POST',
+      body: { fields: publicProfileFields(owner.localId) },
+    },
+  ),
+  200,
+);
+
+const publicRead = await firestoreRequest(publicPath, { token: stranger.idToken });
+await expectStatus('signed-in user reads a public profile', publicRead, 200);
+if ('email' in (publicRead.body?.fields ?? {}) ||
+    'rating' in (publicRead.body?.fields ?? {})) {
+  throw new Error('Public profile unexpectedly contains private account fields.');
+}
+
+await expectStatus(
+  'signed-out user cannot read public profiles',
+  await firestoreRequest(publicPath),
+  403,
+);
+
+await expectStatus(
+  'owner cannot add email to a public profile',
+  await firestoreRequest(`${publicPath}?updateMask.fieldPaths=email`, {
+    token: owner.idToken,
+    method: 'PATCH',
+    body: { fields: { email: { stringValue: owner.email } } },
+  }),
+  403,
+);
+
+await expectStatus(
+  'owner cannot publish an unsupported skill',
+  await firestoreRequest(`${publicPath}?updateMask.fieldPaths=teachSkillIds`, {
+    token: owner.idToken,
+    method: 'PATCH',
+    body: {
+      fields: {
+        teachSkillIds: { arrayValue: { values: [{ stringValue: 'admin' }] } },
+      },
+    },
+  }),
+  403,
+);
+
+console.log('Firestore profile rules passed: owner scope, private/public separation, allowed skills, protected ratings.');

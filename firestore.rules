@@ -13,6 +13,34 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    function validTeachSkills(values) {
+      return values is list
+        && values.size() <= 10
+        && values.hasOnly([
+          'ui-ux', 'html-css', 'python', 'data-science', 'photoshop',
+          'public-speaking', 'english', 'music-production'
+        ]);
+    }
+
+    function validLearnSkills(values) {
+      return values is list
+        && values.size() <= 10
+        && values.hasOnly([
+          'ui-ux', 'html-css', 'python', 'data-science', 'photoshop',
+          'public-speaking', 'english', 'music-production'
+        ]);
+    }
+
+    function validAvailability(values) {
+      return values is list
+        && values.size() <= 10
+        && values.hasOnly([
+          'mon_morning', 'mon_afternoon', 'mon_evening', 'tue_evening',
+          'wed_evening', 'thu_evening', 'fri_evening', 'sat_morning',
+          'sat_afternoon', 'sun_afternoon'
+        ]);
+    }
+
     function validEditableProfile(data) {
       return data.name is string
         && data.name.size() >= 2
@@ -22,7 +50,11 @@ service cloud.firestore {
         && data.university.size() <= 100
         && data.major is string
         && data.major.size() >= 2
-        && data.major.size() <= 80;
+        && data.major.size() <= 80
+        && validTeachSkills(data.teachSkillIds)
+        && validLearnSkills(data.learnSkillIds)
+        && validAvailability(data.availability)
+        && data.learningMode in ['online', 'offline', 'flexible'];
     }
 
     match /users/{userId} {
@@ -42,20 +74,46 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.email == request.auth.token.email
         && validEditableProfile(request.resource.data)
-        && request.resource.data.teachSkillIds is list
-        && request.resource.data.teachSkillIds.size() == 0
-        && request.resource.data.learnSkillIds is list
-        && request.resource.data.learnSkillIds.size() == 0
-        && request.resource.data.availability is list
-        && request.resource.data.availability.size() == 0
-        && request.resource.data.learningMode is string
-        && request.resource.data.learningMode == 'online'
         && request.resource.data.rating is number
         && request.resource.data.rating == 0
         && request.resource.data.ratingCount is int
         && request.resource.data.ratingCount == 0;
       allow update: if owner(userId)
-        && changedKeys().hasOnly(['name', 'university', 'major'])
+        && changedKeys().hasOnly([
+          'name', 'university', 'major', 'teachSkillIds', 'learnSkillIds',
+          'availability', 'learningMode'
+        ])
+        && validEditableProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /public_profiles/{userId} {
+      allow read: if signedIn();
+      allow create: if owner(userId)
+        && request.resource.data.keys().hasAll([
+          'id', 'name', 'university', 'major', 'teachSkillIds',
+          'learnSkillIds', 'availability', 'learningMode'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'university', 'major', 'teachSkillIds',
+          'learnSkillIds', 'availability', 'learningMode'
+        ])
+        && request.resource.data.id == userId
+        && validEditableProfile(request.resource.data);
+      allow update: if owner(userId)
+        && request.resource.data.keys().hasAll([
+          'id', 'name', 'university', 'major', 'teachSkillIds',
+          'learnSkillIds', 'availability', 'learningMode'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'university', 'major', 'teachSkillIds',
+          'learnSkillIds', 'availability', 'learningMode'
+        ])
+        && changedKeys().hasOnly([
+          'name', 'university', 'major', 'teachSkillIds', 'learnSkillIds',
+          'availability', 'learningMode'
+        ])
+        && request.resource.data.id == userId
         && validEditableProfile(request.resource.data);
       allow delete: if false;
     }
@@ -68,7 +126,17 @@ service cloud.firestore {
     match /user_skills/{skillDocId} {
       allow read: if signedIn();
       allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'id', 'user_id', 'skill_id', 'type', 'level'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'user_id', 'skill_id', 'type', 'level'
+        ])
+        && request.resource.data.id == skillDocId
         && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.skill_id is string
+        && request.resource.data.skill_id.size() > 0
+        && request.resource.data.skill_id.size() <= 100
         && request.resource.data.type in ['teach', 'learn']
         && request.resource.data.level in ['beginner', 'intermediate', 'advanced'];
       allow update: if signedIn()
@@ -82,12 +150,29 @@ service cloud.firestore {
       allow read: if signedIn()
         && (resource.data.sender_id == request.auth.uid || resource.data.receiver_id == request.auth.uid);
       allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id',
+          'message', 'status', 'created_at'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id',
+          'message', 'status', 'created_at'
+        ])
         && request.resource.data.sender_id == request.auth.uid
+        && request.resource.data.receiver_id is string
+        && request.resource.data.receiver_id.size() > 0
         && request.resource.data.receiver_id != request.auth.uid
+        && request.resource.data.teach_skill_id is string
+        && request.resource.data.teach_skill_id.size() > 0
+        && request.resource.data.teach_skill_id.size() <= 100
+        && request.resource.data.learn_skill_id is string
+        && request.resource.data.learn_skill_id.size() > 0
+        && request.resource.data.learn_skill_id.size() <= 100
         && request.resource.data.status == 'pending'
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
-        && request.resource.data.message.size() <= 300;
+        && request.resource.data.message.size() <= 300
+        && request.resource.data.created_at == request.time;
       allow update: if signedIn()
         && changedKeys().hasOnly(['status'])
         && resource.data.status == 'pending'

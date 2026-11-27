@@ -28,6 +28,10 @@ class _ProfileFormState extends State<ProfileForm> {
   late final TextEditingController _nameController;
   late final TextEditingController _universityController;
   late final TextEditingController _majorController;
+  late final Set<String> _teachSkillIds;
+  late final Set<String> _learnSkillIds;
+  late final Set<String> _availability;
+  late String _learningMode;
 
   @override
   void initState() {
@@ -36,6 +40,13 @@ class _ProfileFormState extends State<ProfileForm> {
     _universityController =
         TextEditingController(text: widget.initialProfile.university);
     _majorController = TextEditingController(text: widget.initialProfile.major);
+    _teachSkillIds =
+        Set<String>.of(widget.initialProfile.teachSkillIds ?? const <String>[]);
+    _learnSkillIds =
+        Set<String>.of(widget.initialProfile.learnSkillIds ?? const <String>[]);
+    _availability =
+        Set<String>.of(widget.initialProfile.availability ?? const <String>[]);
+    _learningMode = widget.initialProfile.learningMode ?? 'online';
   }
 
   @override
@@ -53,9 +64,46 @@ class _ProfileFormState extends State<ProfileForm> {
         name: _nameController.text,
         university: _universityController.text,
         major: _majorController.text,
+        teachSkillIds: _teachSkillIds.toList(growable: false),
+        learnSkillIds: _learnSkillIds.toList(growable: false),
+        availability: _availability.toList(growable: false),
+        learningMode: _learningMode,
       ),
     );
   }
+
+  Widget _choiceGroup(
+    String title,
+    Map<String, String> options,
+    Set<String> selected,
+  ) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: options.entries.map((entry) {
+              final isSelected = selected.contains(entry.key);
+              return FilterChip(
+                label: Text(entry.value),
+                selected: isSelected,
+                onSelected: widget.isSaving
+                    ? null
+                    : (value) => setState(() {
+                          if (value) {
+                            if (selected.length < 10) selected.add(entry.key);
+                          } else {
+                            selected.remove(entry.key);
+                          }
+                        }),
+              );
+            }).toList(),
+          ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) => Form(
@@ -72,7 +120,9 @@ class _ProfileFormState extends State<ProfileForm> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text('Perbarui informasi profil akun Firebase kamu.'),
+            const Text(
+              'Nama, kampus, program studi, skill, dan jadwal dapat dilihat pengguna lain yang masuk untuk menampilkan rekomendasi.',
+            ),
             const SizedBox(height: 24),
             TextFormField(
               controller: _nameController,
@@ -109,6 +159,33 @@ class _ProfileFormState extends State<ProfileForm> {
                 border: OutlineInputBorder(),
               ),
               validator: validateMajor,
+            ),
+            const SizedBox(height: 18),
+            _choiceGroup('Skill yang bisa diajarkan', supportedSkillLabels,
+                _teachSkillIds),
+            const SizedBox(height: 14),
+            _choiceGroup('Skill yang ingin dipelajari', supportedSkillLabels,
+                _learnSkillIds),
+            const SizedBox(height: 14),
+            _choiceGroup('Waktu yang tersedia', supportedAvailabilityLabels,
+                _availability),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              initialValue: _learningMode,
+              decoration: const InputDecoration(
+                labelText: 'Mode belajar',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'online', child: Text('Online')),
+                DropdownMenuItem(value: 'offline', child: Text('Tatap muka')),
+                DropdownMenuItem(value: 'flexible', child: Text('Fleksibel')),
+              ],
+              onChanged: widget.isSaving
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => _learningMode = value);
+                    },
             ),
             if (widget.errorMessage != null) ...[
               const SizedBox(height: 4),

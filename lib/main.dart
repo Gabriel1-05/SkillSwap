@@ -25,6 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 import 'core/logging/app_logger.dart';
+import 'models/workflow_models.dart';
 import 'providers/booking_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/discover_provider.dart';
@@ -38,6 +39,7 @@ import 'services/local_skill_swap_repository.dart';
 import 'services/local_storage_service.dart';
 import 'services/profile_photo_service.dart';
 import 'services/profile_repository.dart';
+import 'services/discovery_repository.dart';
 import 'services/skill_swap_request_api.dart';
 
 /// Entry point: menunggu SharedPreferences siap, lalu baru runApp.
@@ -56,11 +58,17 @@ void main() {
       // Inisialisasi shared_preferences — local storage
       final prefs = await SharedPreferences.getInstance();
       final storage = LocalStorageService(prefs);
-      final repository = LocalSkillSwapRepository(storage);
+      String? currentUid() => FirebaseAuth.instance.currentUser?.uid;
+      final repository = LocalSkillSwapRepository(
+        storage,
+        currentUserId: currentUid,
+      );
       await repository.initialize();
       final requestApi = SkillSwapRequestApi(
         FirestoreSkillSwapRequestDataSource(FirebaseFirestore.instance),
       );
+      final discoveryRepository =
+          FirestoreDiscoveryRepository(FirebaseFirestore.instance);
       final profileRepository = FirestoreProfileRepository(
         dataSource: FirestoreProfileDataSource(FirebaseFirestore.instance),
         identity: FirebaseProfileIdentity(FirebaseAuth.instance),
@@ -75,23 +83,44 @@ void main() {
               create: (_) => repository,
             ),
             Provider<LocalStorageService>.value(value: storage),
-            ChangeNotifierProvider(create: (_) => DiscoverProvider()),
+            ChangeNotifierProvider(
+              create: (_) => DiscoverProvider(
+                repository: discoveryRepository,
+              ),
+            ),
             ChangeNotifierProvider(
               create: (_) => ProfilePhotoProvider(
                 storage: storage,
                 picker: CameraProfilePhotoPicker(),
-              )..load(),
+              ),
             ),
             ChangeNotifierProvider(
               create: (_) => AuthProvider()..initialize(),
             ),
             ChangeNotifierProvider(
-              create: (_) => ProfileProvider(repository: profileRepository),
+              create: (_) => ProfileProvider(
+                repository: profileRepository,
+                currentUid: currentUid,
+              ),
             ),
             ChangeNotifierProvider(
               create: (context) => RequestProvider(
                 repository: context.read<LocalSkillSwapRepository>(),
                 requestApi: requestApi,
+                candidateLoader: () async =>
+                    (await discoveryRepository.loadCandidates(
+                  excludingUid: currentUid(),
+                  requiredSkills: context
+                      .read<DiscoverProvider>()
+                      .currentUser
+                      .learnSkillIds,
+                ))
+                        .map((user) => RequestCandidate(
+                              id: user.id,
+                              name: user.name,
+                              teachSkillIds: user.teachSkillIds,
+                            ))
+                        .toList(growable: false),
               ),
             ),
             ChangeNotifierProvider(
@@ -106,6 +135,7 @@ void main() {
             ChangeNotifierProvider(
               create: (context) => LocalDataProvider(
                 repository: context.read<LocalSkillSwapRepository>(),
+                currentUserId: currentUid,
               ),
             ),
           ],

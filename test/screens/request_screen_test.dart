@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skillswap/providers/discover_provider.dart';
+import 'package:skillswap/providers/auth_provider.dart';
 import 'package:skillswap/providers/request_provider.dart';
 import 'package:skillswap/screens/request_screen.dart';
+import 'package:skillswap/services/skill_swap_request_api.dart';
 import 'package:skillswap/services/skill_swap_repository.dart';
 
 import '../fakes/workflow_test_repository.dart';
@@ -32,6 +34,34 @@ Widget _requestApp(
     );
 
 void main() {
+  testWidgets('requires Firebase sign-in before loading backend candidates',
+      (tester) async {
+    final repository = WorkflowTestRepository();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider()),
+          ChangeNotifierProvider(create: (_) => DiscoverProvider()),
+          ChangeNotifierProvider(
+            create: (_) => RequestProvider(
+              repository: repository,
+              requestApi: SkillSwapRequestApi(
+                const UnconfiguredSkillSwapRequestDataSource(),
+              ),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: RequestScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk terlebih dahulu untuk mengirim permintaan.'),
+        findsOneWidget);
+    expect(find.text('Masuk dengan Firebase'), findsOneWidget);
+    expect(repository.candidateLoadCount, 0);
+  });
+
   testWidgets('shows initial loading and then loaded candidate data',
       (tester) async {
     final repository = WorkflowTestRepository()

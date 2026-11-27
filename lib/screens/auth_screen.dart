@@ -32,7 +32,11 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final success = _isRegister
-        ? await auth.register(_emailController.text, _passwordController.text)
+        ? await auth.register(
+            _emailController.text,
+            _passwordController.text,
+            displayName: _nameController.text,
+          )
         : await auth.login(_emailController.text, _passwordController.text);
     if (!mounted) return;
     if (success) {

@@ -95,6 +95,40 @@ void main() {
     expect(repository.deleteRequest(0), throwsA(isA<RangeError>()));
   });
 
+  test('local requests and bookings are isolated between accounts', () async {
+    final preferences = await SharedPreferences.getInstance();
+    final storage = LocalStorageService(preferences);
+    var activeUserId = 'user-a';
+    final repository = LocalSkillSwapRepository(
+      storage,
+      currentUserId: () => activeUserId,
+    );
+    const requestA = SkillSwapRequestDraft(
+      receiverId: 'partner-a',
+      teachSkill: 'ui-ux',
+      learnSkill: 'python',
+      message: 'Request akun A',
+    );
+    const requestB = SkillSwapRequestDraft(
+      receiverId: 'partner-b',
+      teachSkill: 'html-css',
+      learnSkill: 'data-science',
+      message: 'Request akun B',
+    );
+
+    await repository.createRequest(requestA);
+    activeUserId = 'user-b';
+    expect(await repository.getCreatedRequests(), isEmpty);
+    await repository.createRequest(requestB);
+
+    activeUserId = 'user-a';
+    expect((await repository.getCreatedRequests()).single.message,
+        requestA.message);
+    activeUserId = 'user-b';
+    expect((await repository.getCreatedRequests()).single.message,
+        requestB.message);
+  });
+
   test('offline booking coordinates persist locally and cannot attach online',
       () async {
     final preferences = await SharedPreferences.getInstance();

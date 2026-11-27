@@ -64,12 +64,12 @@ Data request dan booking tetap tersedia setelah aplikasi ditutup lalu dibuka kem
 
 | Key | Isi |
 |---|---|
-| `local_created_requests` | Request yang dibuat pengguna. |
-| `local_created_bookings` | Booking sesi yang dibuat pengguna. |
+| `local_created_requests_user_<uid>` / `local_created_requests_guest` | Request lokal milik akun aktif atau sesi guest. |
+| `local_created_bookings_user_<uid>` / `local_created_bookings_guest` | Booking lokal milik akun aktif atau sesi guest. |
 | `local_candidates` | Data kandidat demo untuk form request. |
 | `local_accepted_swaps` | Data pertukaran yang diterima untuk form booking. |
 
-Kandidat dan accepted swap diinisialisasi sebagai seed data **hanya jika key collection belum pernah ada**. Menghapus semua record tidak menyebabkan data pengguna dibuat ulang sebagai record baru; penghapusan collection seed melalui fungsi reset berarti seed bisa dibuat kembali pada inisialisasi berikutnya.
+Request dan booking lokal memakai collection terpisah untuk setiap Firebase UID; sesi guest memakai collection tersendiri. Kandidat dan accepted swap demo tetap menjadi seed bersama yang diinisialisasi hanya jika key collection belum pernah ada. Menghapus semua record tidak menyebabkan data pengguna dibuat ulang sebagai record baru; penghapusan collection seed melalui fungsi reset berarti seed bisa dibuat kembali pada inisialisasi berikutnya.
 
 ## Demo langkah demi langkah
 

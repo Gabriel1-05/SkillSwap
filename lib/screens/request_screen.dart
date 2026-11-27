@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../providers/discover_provider.dart';
 import '../providers/request_provider.dart';
 import '../widgets/loading_status.dart';
+import 'auth_screen.dart';
 
 class RequestScreen extends StatefulWidget {
   const RequestScreen({super.key});
@@ -33,7 +35,12 @@ class _RequestScreenState extends State<RequestScreen>
     WidgetsBinding.instance.addObserver(this);
     _messageFocusNode.addListener(_onMessageFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<RequestProvider>().loadCandidates();
+      if (!mounted) return;
+      final provider = context.read<RequestProvider>();
+      final signedIn = context.read<AuthProvider?>()?.user != null;
+      if (!provider.requiresAuthentication || signedIn) {
+        unawaited(provider.loadCandidates());
+      }
     });
   }
 
@@ -76,6 +83,40 @@ class _RequestScreenState extends State<RequestScreen>
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<RequestProvider>();
+    final signedIn = context.watch<AuthProvider?>()?.user != null;
+
+    if (provider.requiresAuthentication && !signedIn) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Kirim permintaan')),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.lock_outline, size: 42),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Masuk terlebih dahulu untuk mengirim permintaan.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _openSignIn,
+                      icon: const Icon(Icons.login),
+                      label: const Text('Masuk dengan Firebase'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       body: SafeArea(
@@ -130,8 +171,20 @@ class _RequestScreenState extends State<RequestScreen>
     );
   }
 
+  Future<void> _openSignIn() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+    );
+    if (!mounted || context.read<AuthProvider?>()?.user == null) return;
+    await context.read<RequestProvider>().loadCandidates();
+  }
+
   Widget _buildForm(BuildContext context, RequestProvider provider) {
     final currentUser = context.read<DiscoverProvider>().currentUser;
+    if (currentUser.teachSkillIds.isEmpty ||
+        currentUser.learnSkillIds.isEmpty) {
+      return const _RequestProfileIncomplete();
+    }
     if (_candidateId == null && provider.candidates.isNotEmpty) {
       _candidateId = provider.candidates.first.id;
     }
@@ -333,6 +386,25 @@ class _RequestEmptyState extends StatelessWidget {
                 size: 38, color: Color(0xFF68736E)),
             SizedBox(height: 10),
             Text('Belum ada teman yang bisa diajak bertukar skill.'),
+          ],
+        ),
+      );
+}
+
+class _RequestProfileIncomplete extends StatelessWidget {
+  const _RequestProfileIncomplete();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 30),
+        child: Column(
+          children: [
+            Icon(Icons.person_outline, size: 38, color: Color(0xFF68736E)),
+            SizedBox(height: 10),
+            Text(
+              'Tambahkan skill yang bisa diajarkan dan dipelajari di Profil sebelum mengirim request.',
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       );

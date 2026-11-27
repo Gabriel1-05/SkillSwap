@@ -25,6 +25,7 @@ class BookingProvider extends ChangeNotifier {
   String? submitError;
   String? locationErrorMessage;
   bool didSubmit = false;
+  int _acceptedSwapsLoadGeneration = 0;
 
   Future<void> captureCurrentLocation() async {
     if (isCapturingLocation || isSubmitting) return;
@@ -60,13 +61,17 @@ class BookingProvider extends ChangeNotifier {
   }
 
   Future<void> loadAcceptedSkillSwaps() async {
+    final generation = ++_acceptedSwapsLoadGeneration;
     state = ViewState.loading;
     errorMessage = null;
     notifyListeners();
     try {
-      acceptedSkillSwaps = await _repository.getAcceptedSkillSwaps();
+      final loadedSwaps = await _repository.getAcceptedSkillSwaps();
+      if (generation != _acceptedSwapsLoadGeneration) return;
+      acceptedSkillSwaps = loadedSwaps;
       state = acceptedSkillSwaps.isEmpty ? ViewState.empty : ViewState.loaded;
     } catch (error, stackTrace) {
+      if (generation != _acceptedSwapsLoadGeneration) return;
       AppLogger.error(
         'booking.accepted.load_failed',
         error: error,
@@ -75,7 +80,7 @@ class BookingProvider extends ChangeNotifier {
       state = ViewState.error;
       errorMessage = 'Permintaan diterima belum dapat dimuat.';
     }
-    notifyListeners();
+    if (generation == _acceptedSwapsLoadGeneration) notifyListeners();
   }
 
   Future<bool> submitBooking(SessionBookingDraft booking) async {

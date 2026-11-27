@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/match_result.dart';
+import '../models/profile_details.dart';
 import '../models/view_state.dart';
 import 'auth_screen.dart';
 import 'booking_screen.dart';
@@ -26,6 +27,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+  String? _scheduledDiscoverySignature;
 
   void _goToDiscover() => setState(() => _selectedIndex = 1);
   void _goToProfile() => setState(() => _selectedIndex = 4);
@@ -41,6 +43,21 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final profileProvider = context.watch<ProfileProvider?>();
+    final uid = auth.user?.uid;
+    final profile = uid == null ? null : profileProvider?.profileForUser(uid);
+    final fallbackName = auth.user?.displayName?.trim().isNotEmpty == true
+        ? auth.user!.displayName!.trim()
+        : auth.user?.email?.split('@').first ?? 'Pengguna';
+    _scheduleDiscoveryUpdate(
+      uid: uid,
+      profile: profile,
+      fallbackName: fallbackName,
+      isProfileLoading: profileProvider?.isLoading ?? false,
+      hasProfileError: profileProvider?.errorMessage != null,
+    );
+
     final pages = [
       const _HomePage(),
       const _DiscoverPage(),
@@ -104,6 +121,37 @@ class _AppShellState extends State<AppShell> {
       },
     );
   }
+
+  void _scheduleDiscoveryUpdate({
+    required String? uid,
+    required ProfileDetails? profile,
+    required String fallbackName,
+    required bool isProfileLoading,
+    required bool hasProfileError,
+  }) {
+    final signature = uid == null
+        ? 'demo'
+        : '$uid|$fallbackName|$isProfileLoading|$hasProfileError|${profile?.toEditableFields()}';
+    if (_scheduledDiscoverySignature == signature) return;
+    _scheduledDiscoverySignature = signature;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || context.read<AuthProvider>().user?.uid != uid) return;
+      if (uid == null) {
+        context.read<DiscoverProvider>().loadRecommendations();
+        return;
+      }
+      final currentProfileProvider = context.read<ProfileProvider?>();
+      unawaited(
+        context.read<DiscoverProvider>().updateAccount(
+              uid: uid,
+              fallbackName: fallbackName,
+              profile: currentProfileProvider?.profileForUser(uid),
+              isProfileLoading: currentProfileProvider?.isLoading ?? false,
+              hasProfileError: currentProfileProvider?.errorMessage != null,
+            ),
+      );
+    });
+  }
 }
 
 class _HomePage extends StatelessWidget {
@@ -113,26 +161,42 @@ class _HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<DiscoverProvider>();
     final featured = provider.matches.isEmpty ? null : provider.matches.first;
+    final auth = context.watch<AuthProvider>();
+    final profileProvider = context.watch<ProfileProvider?>();
+    final profile = auth.user == null
+        ? null
+        : profileProvider?.profileForUser(auth.user!.uid);
+    final savedName = profile?.name.trim();
+    final authName = auth.user?.displayName?.trim();
+    final emailName = auth.user?.email?.split('@').first.trim();
+    final greetingName = savedName?.isNotEmpty == true
+        ? savedName!
+        : authName?.isNotEmpty == true
+            ? authName!
+            : emailName?.isNotEmpty == true
+                ? emailName!
+                : provider.currentUser.name;
+    final dateLabel = _indonesianDateLabel(DateTime.now());
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 32),
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('KAMIS, 1 OKTOBER',
-                      style: TextStyle(
+                  Text(dateLabel,
+                      style: const TextStyle(
                         color: Color(0xFF6F7B72),
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
                       )),
-                  SizedBox(height: 8),
-                  Text('Halo, Gabriel.',
-                      style: TextStyle(
+                  const SizedBox(height: 8),
+                  Text('Halo, $greetingName.',
+                      style: const TextStyle(
                         color: Color(0xFF193A36),
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -140,12 +204,16 @@ class _HomePage extends StatelessWidget {
                 ],
               ),
             ),
-            const CircleAvatar(
+            CircleAvatar(
               radius: 25,
-              backgroundColor: Color(0xFFDCE9DE),
-              child: Text('G',
-                  style: TextStyle(
-                      color: Color(0xFF1F6B57), fontWeight: FontWeight.w800)),
+              backgroundColor: const Color(0xFFDCE9DE),
+              child: Text(
+                greetingName.isEmpty ? '?' : greetingName.substring(0, 1),
+                style: const TextStyle(
+                  color: Color(0xFF1F6B57),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ],
         ),
@@ -182,19 +250,25 @@ class _HomePage extends StatelessWidget {
               context.findAncestorStateOfType<_AppShellState>()?._goToProfile(),
         ),
         const SizedBox(height: 12),
-        const Wrap(
+        Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            _SkillTag(
-                label: 'Bisa mengajar  ·  UI/UX', color: Color(0xFFE9E5D7)),
-            _SkillTag(
-                label: 'Bisa mengajar  ·  HTML/CSS', color: Color(0xFFE9E5D7)),
-            _SkillTag(
-                label: 'Ingin belajar  ·  Python', color: Color(0xFFDCE9DE)),
-            _SkillTag(
-                label: 'Ingin belajar  ·  Data Science',
-                color: Color(0xFFDCE9DE)),
+            ...provider.currentUser.teachSkillIds.map(
+              (skill) => _SkillTag(
+                label: 'Bisa mengajar · ${_prettySkill(skill)}',
+                color: const Color(0xFFE9E5D7),
+              ),
+            ),
+            ...provider.currentUser.learnSkillIds.map(
+              (skill) => _SkillTag(
+                label: 'Ingin belajar · ${_prettySkill(skill)}',
+                color: const Color(0xFFDCE9DE),
+              ),
+            ),
+            if (provider.currentUser.teachSkillIds.isEmpty &&
+                provider.currentUser.learnSkillIds.isEmpty)
+              const Text('Tambahkan skill di profil untuk memulai.'),
           ],
         ),
         const SizedBox(height: 30),
@@ -226,6 +300,8 @@ class _DiscoverPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DiscoverProvider>();
+    final isGuest = context.watch<AuthProvider>().user == null;
+    final firstLearnSkill = provider.currentUser.learnSkillIds.firstOrNull;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 26, 22, 32),
@@ -237,6 +313,22 @@ class _DiscoverPage extends StatelessWidget {
                 color: Color(0xFF193A36))),
         const SizedBox(height: 8),
         const Text('Rekomendasi berdasarkan skill dan waktu luangmu.'),
+        if (isGuest) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF1D9),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                'Mode pratinjau: rekomendasi ini memakai profil contoh. Masuk untuk melihat profil nyata dan mengirim permintaan.',
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(
@@ -253,13 +345,16 @@ class _DiscoverPage extends StatelessWidget {
           decoration: BoxDecoration(
               color: const Color(0xFFECEFE5),
               borderRadius: BorderRadius.circular(8)),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.auto_awesome_outlined, color: Color(0xFF1F6B57)),
-              SizedBox(width: 12),
+              const Icon(Icons.auto_awesome_outlined, color: Color(0xFF1F6B57)),
+              const SizedBox(width: 12),
               Expanded(
-                  child: Text('Rekomendasi untuk belajar Python',
-                      style: TextStyle(
+                  child: Text(
+                      firstLearnSkill == null
+                          ? 'Pilih skill yang ingin dipelajari di Profil'
+                          : 'Rekomendasi untuk belajar ${_prettySkill(firstLearnSkill)}',
+                      style: const TextStyle(
                           color: Color(0xFF193A36),
                           fontWeight: FontWeight.w700))),
             ],
@@ -272,7 +367,14 @@ class _DiscoverPage extends StatelessWidget {
                   padding: EdgeInsets.all(28),
                   child: CircularProgressIndicator()))
         else if (provider.state == ViewState.empty)
-          const _EmptyRecommendations()
+          _EmptyRecommendations(
+            message: provider.emptyMessage ?? 'Belum ada teman yang cocok.',
+          )
+        else if (provider.state == ViewState.error)
+          _DiscoveryError(
+            message: provider.errorMessage ?? 'Rekomendasi gagal dimuat.',
+            onRetry: () => unawaited(provider.retry()),
+          )
         else
           ...provider.matches.map((match) => Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -420,16 +522,19 @@ class _ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<_ProfilePage> {
   String? _observedUid;
+  bool _hasObservedUid = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final uid = context.read<AuthProvider>().user?.uid;
-    if (uid == _observedUid) return;
+    if (_hasObservedUid && uid == _observedUid) return;
+    _hasObservedUid = true;
     _observedUid = uid;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final provider = context.read<ProfileProvider?>();
+      unawaited(context.read<ProfilePhotoProvider>().loadForUser(uid));
       if (uid == null) {
         provider?.clear();
       } else if (provider != null) {
@@ -444,14 +549,37 @@ class _ProfilePageState extends State<_ProfilePage> {
     final auth = context.watch<AuthProvider>();
     final profileProvider = context.watch<ProfileProvider?>();
     final profilePhoto = context.watch<ProfilePhotoProvider>();
-    final profile = auth.user == null ? null : profileProvider?.profile;
-    final displayName = profile?.name ?? user.name;
+    final profile = auth.user == null
+        ? null
+        : profileProvider?.profileForUser(auth.user!.uid);
+    final savedName = profile?.name.trim();
+    final authName = auth.user?.displayName?.trim();
+    final emailName = auth.user?.email?.split('@').first.trim();
+    final displayName = savedName?.isNotEmpty == true
+        ? savedName!
+        : authName?.isNotEmpty == true
+            ? authName!
+            : emailName?.isNotEmpty == true
+                ? emailName!
+                : user.name;
+    final photoBelongsToCurrentUser =
+        profilePhoto.isActiveForUser(auth.user?.uid);
+    final photoBytes =
+        photoBelongsToCurrentUser ? profilePhoto.photoBytes : null;
+    final photoStatus =
+        photoBelongsToCurrentUser ? profilePhoto.statusMessage : null;
+    final photoError =
+        photoBelongsToCurrentUser ? profilePhoto.errorMessage : null;
     final profileEducation = [profile?.major, profile?.university]
         .whereType<String>()
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
     final education = profile == null
-        ? '${user.major} · ${user.university}'
+        ? auth.user == null
+            ? '${user.major} · ${user.university}'
+            : profileProvider?.isLoading == true
+                ? 'Memuat profil...'
+                : 'Lengkapi kampus dan program studi'
         : profileEducation.isEmpty
             ? 'Lengkapi kampus dan program studi'
             : profileEducation;
@@ -465,17 +593,16 @@ class _ProfilePageState extends State<_ProfilePage> {
                 color: Color(0xFF193A36))),
         const SizedBox(height: 26),
         Semantics(
-          label: profilePhoto.photoBytes == null
+          label: photoBytes == null
               ? 'Foto profil belum dipilih'
               : 'Foto profil tersimpan di perangkat',
-          image: profilePhoto.photoBytes != null,
+          image: photoBytes != null,
           child: CircleAvatar(
             radius: 38,
             backgroundColor: const Color(0xFFDCE9DE),
-            foregroundImage: profilePhoto.photoBytes == null
-                ? null
-                : MemoryImage(profilePhoto.photoBytes!),
-            child: profilePhoto.photoBytes == null
+            foregroundImage:
+                photoBytes == null ? null : MemoryImage(photoBytes),
+            child: photoBytes == null
                 ? Text(displayName.isEmpty ? '?' : displayName.substring(0, 1),
                     style: const TextStyle(
                         fontSize: 28,
@@ -512,37 +639,49 @@ class _ProfilePageState extends State<_ProfilePage> {
                     label: _prettySkill(skill), color: const Color(0xFFDCE9DE)))
                 .toList()),
         const SizedBox(height: 24),
-        const ListTile(
+        ListTile(
             leading: Icon(Icons.schedule_outlined),
             title: Text('Ketersediaan'),
-            subtitle: Text('Rabu malam, Sabtu, Minggu')),
-        const ListTile(
+            subtitle: Text(
+              user.availability.isEmpty
+                  ? 'Belum diatur'
+                  : user.availability
+                      .map((slot) => supportedAvailabilityLabels[slot] ?? slot)
+                      .join(', '),
+            )),
+        ListTile(
             leading: Icon(Icons.laptop_mac_outlined),
             title: Text('Mode belajar'),
-            subtitle: Text('Online')),
+            subtitle: Text(switch (user.learningMode) {
+              'offline' => 'Tatap muka',
+              'flexible' => 'Fleksibel',
+              _ => 'Online',
+            })),
         const SizedBox(height: 12),
         Semantics(
           liveRegion: true,
           child: Text(
-            profilePhoto.statusMessage ??
+            photoStatus ??
                 'Foto profil kamera hanya disimpan di perangkat/browser ini; foto tidak diunggah.',
             style: const TextStyle(fontSize: 12, color: Color(0xFF68736E)),
           ),
         ),
-        if (profilePhoto.errorMessage != null)
+        if (photoError != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
               child: Text(
-                profilePhoto.errorMessage!,
+                photoError,
                 style: const TextStyle(color: Color(0xFFB3261E)),
               ),
             ),
           ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: profilePhoto.isLoading ? null : profilePhoto.capture,
+          onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
+              ? null
+              : profilePhoto.capture,
           icon: profilePhoto.isLoading
               ? const SizedBox.square(
                   dimension: 18,
@@ -553,9 +692,11 @@ class _ProfilePageState extends State<_ProfilePage> {
               ? 'Menyiapkan foto...'
               : 'Ambil foto profil'),
         ),
-        if (profilePhoto.photoBytes != null)
+        if (photoBytes != null)
           TextButton.icon(
-            onPressed: profilePhoto.isLoading ? null : profilePhoto.removePhoto,
+            onPressed: !photoBelongsToCurrentUser || profilePhoto.isLoading
+                ? null
+                : profilePhoto.removePhoto,
             icon: const Icon(Icons.delete_outline),
             label: const Text('Hapus foto lokal'),
           ),
@@ -613,16 +754,42 @@ class _ProfilePageState extends State<_ProfilePage> {
 }
 
 class _EmptyRecommendations extends StatelessWidget {
-  const _EmptyRecommendations();
+  const _EmptyRecommendations({required this.message});
+
+  final String message;
 
   @override
-  Widget build(BuildContext context) => const Padding(
+  Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
         child: Column(children: [
-          Icon(Icons.search_off, size: 38, color: Color(0xFF839087)),
-          SizedBox(height: 12),
-          Text('Belum ada teman yang cocok')
+          const Icon(Icons.search_off, size: 38, color: Color(0xFF839087)),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
         ]),
+      );
+}
+
+class _DiscoveryError extends StatelessWidget {
+  const _DiscoveryError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 38),
+            const SizedBox(height: 10),
+            Text(message, textAlign: TextAlign.center),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Coba lagi'),
+            ),
+          ],
+        ),
       );
 }
 
@@ -671,3 +838,30 @@ String _prettySkill(String skill) => skill
     .split('-')
     .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
     .join('/');
+
+String _indonesianDateLabel(DateTime date) {
+  const weekdays = [
+    'SENIN',
+    'SELASA',
+    'RABU',
+    'KAMIS',
+    'JUMAT',
+    'SABTU',
+    'MINGGU',
+  ];
+  const months = [
+    'JANUARI',
+    'FEBRUARI',
+    'MARET',
+    'APRIL',
+    'MEI',
+    'JUNI',
+    'JULI',
+    'AGUSTUS',
+    'SEPTEMBER',
+    'OKTOBER',
+    'NOVEMBER',
+    'DESEMBER',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
+}

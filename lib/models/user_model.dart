@@ -51,6 +51,42 @@ class UserModel {
         ratingCount: json['ratingCount'] as int,
       );
 
+  factory UserModel.fromPublicProfile(
+    String id,
+    Map<String, dynamic> data,
+  ) {
+    List<String> requiredStringList(String key) {
+      final value = data[key];
+      if (value is! List || value.any((item) => item is! String)) {
+        throw FormatException('Field $key pada profil publik tidak valid.');
+      }
+      return List<String>.unmodifiable(value.cast<String>());
+    }
+
+    final name = data['name'];
+    final university = data['university'];
+    final major = data['major'];
+    final learningMode = data['learningMode'];
+    if (name is! String ||
+        university is! String ||
+        major is! String ||
+        learningMode is! String) {
+      throw const FormatException('Data profil publik tidak lengkap.');
+    }
+    return UserModel(
+      id: id,
+      name: name,
+      university: university,
+      major: major,
+      teachSkillIds: requiredStringList('teachSkillIds'),
+      learnSkillIds: requiredStringList('learnSkillIds'),
+      availability: requiredStringList('availability'),
+      learningMode: learningMode,
+      rating: 0,
+      ratingCount: 0,
+    );
+  }
+
   /// Membuat salinan UserModel dengan field yang bisa diubah (untuk Update).
   UserModel copyWith({
     String? id,

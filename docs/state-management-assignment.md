@@ -8,7 +8,7 @@ This assignment implements SkillSwap workflows using Provider (`ChangeNotifier`)
 2. Schedule a session from an accepted SkillSwap request in the Sesi tab.
 3. Browse, update, and delete locally saved requests and session bookings.
 
-The app uses `LocalSkillSwapRepository` backed by Flutter `shared_preferences`. Created requests and bookings are JSON-encoded records and persist on the device across app restarts. The in-memory repository remains available for deterministic widget tests.
+The app uses `LocalSkillSwapRepository` backed by Flutter `shared_preferences`. Created requests and bookings are JSON-encoded records, scoped to the active Firebase UID (with a separate guest scope), and persist on the device across app restarts. The in-memory repository remains available for deterministic widget tests.
 
 ## Responsibility boundaries
 

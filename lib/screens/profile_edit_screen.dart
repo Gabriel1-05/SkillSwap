@@ -29,15 +29,16 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProfileProvider>();
+    final profile = provider.profileForUser(widget.uid);
     return Scaffold(
       appBar: AppBar(title: const Text('Profil akun')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: provider.isLoading && provider.profile == null
+            child: provider.isLoading && profile == null
                 ? const LoadingStatus(message: 'Memuat profil akun...')
-                : provider.profile == null
+                : profile == null
                     ? _ProfileLoadError(
                         message:
                             provider.errorMessage ?? 'Profil gagal dimuat.',
@@ -47,7 +48,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       )
                     : ProfileForm(
                         key: ValueKey(widget.uid),
-                        initialProfile: provider.profile!,
+                        initialProfile: profile,
                         isSaving: provider.isSaving,
                         errorMessage: provider.errorMessage,
                         statusMessage: provider.statusMessage,

@@ -5,20 +5,28 @@ import '../models/profile_details.dart';
 import '../services/profile_repository.dart';
 
 class ProfileProvider extends ChangeNotifier {
-  ProfileProvider({required ProfileRepository repository})
-      : _repository = repository;
+  ProfileProvider({
+    required ProfileRepository repository,
+    String? Function()? currentUid,
+  })  : _repository = repository,
+        _currentUid = currentUid;
 
   final ProfileRepository _repository;
+  final String? Function()? _currentUid;
 
   ProfileDetails? profile;
   bool isLoading = false;
   bool isSaving = false;
   String? errorMessage;
   String? statusMessage;
+  String? _activeUid;
   String? _loadedForUid;
   String? _attemptedUid;
   int _accountGeneration = 0;
   int _loadGeneration = 0;
+
+  ProfileDetails? profileForUser(String uid) =>
+      _loadedForUid == uid ? profile : null;
 
   Future<void> loadCurrentProfile(
     String uid, {
@@ -27,6 +35,19 @@ class ProfileProvider extends ChangeNotifier {
     if (uid.trim().isEmpty) {
       clear();
       return;
+    }
+    if (_currentUid != null && _currentUid() != uid) return;
+    if (_activeUid != uid) {
+      _activeUid = uid;
+      _accountGeneration++;
+      _loadGeneration++;
+      _loadedForUid = null;
+      _attemptedUid = null;
+      profile = null;
+      isLoading = false;
+      isSaving = false;
+      errorMessage = null;
+      statusMessage = null;
     }
     if (isLoading && _attemptedUid == uid) return;
     if (!force && _attemptedUid == uid && _loadedForUid == uid) return;
@@ -83,7 +104,13 @@ class ProfileProvider extends ChangeNotifier {
   }
 
   Future<bool> saveCurrentProfile(String uid, ProfileDetails details) async {
-    if (isSaving || uid.trim().isEmpty) return false;
+    if (isSaving ||
+        uid.trim().isEmpty ||
+        _activeUid != uid ||
+        _loadedForUid != uid ||
+        (_currentUid != null && _currentUid() != uid)) {
+      return false;
+    }
     final accountGeneration = _accountGeneration;
     isSaving = true;
     errorMessage = null;
@@ -129,6 +156,7 @@ class ProfileProvider extends ChangeNotifier {
   void clear() {
     _accountGeneration++;
     _loadGeneration++;
+    _activeUid = null;
     _loadedForUid = null;
     _attemptedUid = null;
     profile = null;

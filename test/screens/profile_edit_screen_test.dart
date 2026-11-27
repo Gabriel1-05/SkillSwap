@@ -48,6 +48,11 @@ void main() {
         find.byType(TextFormField).at(1), 'Universitas Gadjah Mada');
     await tester.enterText(
         find.byType(TextFormField).at(2), 'Sistem Informasi');
+    await tester.scrollUntilVisible(
+      find.text('Simpan profil'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Simpan profil'));
     await tester.pumpAndSettle();
 
@@ -64,7 +69,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextFormField).at(0), 'A');
+    await tester.scrollUntilVisible(
+      find.text('Simpan profil'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Simpan profil'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, 800));
     await tester.pumpAndSettle();
 
     expect(find.text('Nama harus 2 sampai 50 karakter.'), findsOneWidget);

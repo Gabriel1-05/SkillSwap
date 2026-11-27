@@ -100,9 +100,9 @@ class SkillSwapRequestApi {
       rethrow;
     } on FormatException {
       rethrow;
-    } catch (error) {
-      throw SkillSwapRequestApiException(
-        'Gagal memuat request dari backend: $error',
+    } on Object {
+      throw const SkillSwapRequestApiException(
+        'Gagal memuat request dari backend. Coba lagi.',
       );
     }
   }
@@ -136,9 +136,9 @@ class SkillSwapRequestApi {
       });
     } on SkillSwapRequestApiException {
       rethrow;
-    } catch (error) {
-      throw SkillSwapRequestApiException(
-        'Gagal menyimpan request ke backend: $error',
+    } on Object {
+      throw const SkillSwapRequestApiException(
+        'Gagal menyimpan request ke backend. Coba lagi.',
       );
     }
   }
