@@ -14,7 +14,7 @@ import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
@@ -53,9 +53,13 @@ void main() {
       AppLogger.info('app.bootstrap.started');
 
       await initializeDateFormatting('id_ID', null);
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
+      if (kIsWeb || DefaultFirebaseOptions.hasCompileTimeConfig) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+      } else {
+        await Firebase.initializeApp();
+      }
 
       // Inisialisasi shared_preferences — local storage
       final prefs = await SharedPreferences.getInstance();
