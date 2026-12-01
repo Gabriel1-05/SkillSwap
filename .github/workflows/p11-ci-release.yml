@@ -43,7 +43,16 @@ jobs:
         run: flutter build apk --debug --no-pub
 
       - name: Build Flutter web release
-        run: flutter build web --release --no-pub
+        env:
+          FIREBASE_LOCAL_JSON: ${{ secrets.FIREBASE_LOCAL_JSON }}
+        run: |
+          if [ -n "$FIREBASE_LOCAL_JSON" ]; then
+            printf '%s' "$FIREBASE_LOCAL_JSON" > firebase.local.json
+            flutter build web --release --no-pub --dart-define-from-file=firebase.local.json
+            rm -f firebase.local.json
+          else
+            flutter build web --release --no-pub
+          fi
 
       - name: Save test APK artifact
         uses: actions/upload-artifact@v4

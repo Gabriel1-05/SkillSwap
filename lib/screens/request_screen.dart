@@ -119,6 +119,7 @@ class _RequestScreenState extends State<RequestScreen>
     }
 
     return Scaffold(
+      appBar: AppBar(title: const Text('Kirim permintaan')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -126,7 +127,7 @@ class _RequestScreenState extends State<RequestScreen>
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 22,
-                26,
+                16,
                 22,
                 _messageFocusNode.hasFocus
                     ? math.max(
@@ -137,17 +138,8 @@ class _RequestScreenState extends State<RequestScreen>
                     : 34,
               ),
               children: [
-                const Text(
-                  'Kirim permintaan',
-                  style: TextStyle(
-                    color: Color(0xFF193A36),
-                    fontSize: 27,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 const Text('Mulai pertukaran skill dengan teman yang cocok.'),
-                const SizedBox(height: 22),
+                const SizedBox(height: 20),
                 if (provider.state == ViewState.loading)
                   const Padding(
                     padding: EdgeInsets.all(36),
@@ -185,15 +177,20 @@ class _RequestScreenState extends State<RequestScreen>
         currentUser.learnSkillIds.isEmpty) {
       return const _RequestProfileIncomplete();
     }
-    if (_candidateId == null && provider.candidates.isNotEmpty) {
+    if (provider.candidates.isNotEmpty &&
+        (_candidateId == null ||
+            !provider.candidates.any((c) => c.id == _candidateId))) {
       _candidateId = provider.candidates.first.id;
     }
     final selectedCandidate = provider.candidates
         .where((candidate) => candidate.id == _candidateId)
         .firstOrNull;
     final learnSkills = selectedCandidate?.teachSkillIds ?? const <String>[];
-    if (_learnSkill == null && learnSkills.isNotEmpty) {
+    if (learnSkills.isNotEmpty &&
+        (_learnSkill == null || !learnSkills.contains(_learnSkill))) {
       _learnSkill = learnSkills.first;
+    } else if (learnSkills.isEmpty) {
+      _learnSkill = null;
     }
     if (!currentUser.teachSkillIds.contains(_teachSkill)) {
       _teachSkill = currentUser.teachSkillIds.first;
