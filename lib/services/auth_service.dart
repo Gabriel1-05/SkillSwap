@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../core/logging/app_logger.dart';
 import '../core/errors/app_exception.dart';
@@ -98,6 +99,34 @@ class AuthService {
     }
   }
 
+  Future<UserCredential> loginWithGoogle() async {
+    try {
+      final provider = GoogleAuthProvider()
+        ..setCustomParameters({'prompt': 'select_account'});
+      if (kIsWeb) {
+        return await _auth.signInWithPopup(provider);
+      }
+      return await _auth.signInWithProvider(provider);
+    } on FirebaseAuthException catch (error, stackTrace) {
+      AppLogger.warning(
+        'auth.google_login.firebase_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw AppException(error.code, _mapError(error.code));
+    } on AppException {
+      rethrow;
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'auth.google_login.unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw const AppException(
+          'unknown', 'Gagal masuk dengan Google, silakan coba lagi.');
+    }
+  }
+
   Future<void> sendPasswordReset(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email.trim());
@@ -136,6 +165,12 @@ class AuthService {
         return 'Terlalu banyak percobaan, coba lagi beberapa saat.';
       case 'network-request-failed':
         return 'Koneksi internet bermasalah, coba lagi.';
+      case 'popup-closed-by-user':
+      case 'cancelled-popup-request':
+      case 'web-context-canceled':
+        return 'Masuk dengan Google dibatalkan.';
+      case 'operation-not-allowed':
+        return 'Masuk dengan Google belum diaktifkan di Firebase Console.';
       default:
         return 'Terjadi kesalahan, silakan coba lagi.';
     }

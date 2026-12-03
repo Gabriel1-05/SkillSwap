@@ -61,6 +61,11 @@ class AuthProvider extends ChangeNotifier {
         user = credential.user;
       });
 
+  Future<bool> loginWithGoogle() => _run(() async {
+        final credential = await _authService.loginWithGoogle();
+        user = credential.user;
+      });
+
   Future<bool> sendPasswordReset(String email) => _run(() async {
         await _authService.sendPasswordReset(email);
       });
