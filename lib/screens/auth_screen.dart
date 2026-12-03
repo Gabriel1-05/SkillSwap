@@ -44,6 +44,14 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _loginWithGoogle() async {
+    final success = await context.read<AuthProvider>().loginWithGoogle();
+    if (!mounted) return;
+    if (success && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -65,6 +73,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 isLoading: isLoading,
                 errorMessage: auth.errorMessage,
                 onSubmit: _submit,
+                onGoogleSignIn: _loginWithGoogle,
                 onToggleMode: () => setState(() => _isRegister = !_isRegister),
                 onResetPassword: _resetPassword,
               ),

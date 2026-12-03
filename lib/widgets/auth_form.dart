@@ -16,6 +16,7 @@ class AuthForm extends StatelessWidget {
     required this.onSubmit,
     required this.onToggleMode,
     required this.onResetPassword,
+    this.onGoogleSignIn,
     this.errorMessage,
     super.key,
   });
@@ -28,6 +29,7 @@ class AuthForm extends StatelessWidget {
   final bool isLoading;
   final String? errorMessage;
   final VoidCallback onSubmit;
+  final VoidCallback? onGoogleSignIn;
   final VoidCallback onToggleMode;
   final VoidCallback onResetPassword;
 
@@ -132,6 +134,32 @@ class AuthForm extends StatelessWidget {
                   ],
                   const SizedBox(height: 22),
                   _buildSubmitButton(),
+                  if (onGoogleSignIn != null) ...[
+                    const SizedBox(height: 14),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(
+                            'atau',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.inkMuted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: isLoading ? null : onGoogleSignIn,
+                      icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
+                      label: const Text('Masuk dengan Google'),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextButton(
                     onPressed: isLoading ? null : onToggleMode,
