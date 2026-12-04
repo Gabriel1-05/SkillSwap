@@ -8,6 +8,7 @@ import '../core/theme/app_theme.dart';
 import '../models/match_result.dart';
 import '../models/profile_details.dart';
 import '../models/view_state.dart';
+import '../models/workflow_models.dart';
 import 'auth_screen.dart';
 import 'booking_screen.dart';
 import 'local_data_screen.dart';
@@ -32,6 +33,15 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
   String? _scheduledDiscoverySignature;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<LocalDataProvider?>()?.loadAll();
+    });
+  }
 
   void _goToDiscover() => setState(() => _selectedIndex = 1);
   void _goToBooking() => setState(() => _selectedIndex = 3);
@@ -293,6 +303,97 @@ class _HomePage extends StatelessWidget {
     final teachCount = teachSkills.length;
     final learnCount = learnSkills.length;
     final topPercent = isGuest ? null : featured?.displayPercent;
+    final localData = context.watch<LocalDataProvider?>();
+    final bookingProvider = context.watch<BookingProvider?>();
+    final nearestBooking = isGuest
+        ? null
+        : _pickNearestBooking(localData?.bookings ?? const []);
+    final nearestPartner = nearestBooking == null
+        ? null
+        : bookingProvider?.acceptedSkillSwaps
+            .where((swap) => swap.id == nearestBooking.requestId)
+            .firstOrNull
+            ?.partnerName;
+
+    final nextSessionSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeading(
+          eyebrow: 'BERIKUTNYA',
+          title: 'Sesi terdekat',
+          actionIcon: Icons.chevron_right_rounded,
+          onTap: () =>
+              context.findAncestorStateOfType<_AppShellState>()?._goToBooking(),
+        ),
+        const SizedBox(height: 12),
+        _NearestSessionCard(
+          isGuest: isGuest,
+          booking: nearestBooking,
+          partnerName: nearestPartner,
+          onOpenBooking: () =>
+              context.findAncestorStateOfType<_AppShellState>()?._goToBooking(),
+          onSignIn: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
+          ),
+        ),
+      ],
+    );
+
+    final matchSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeading(
+          eyebrow: 'BERDASARKAN SKILL-MU',
+          title: 'Partner paling cocok',
+          action: 'Lihat semua',
+          onTap: () => context
+              .findAncestorStateOfType<_AppShellState>()
+              ?._goToDiscover(),
+        ),
+        const SizedBox(height: 12),
+        if (isGuest)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.ink, width: 1.3),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.pineSoft,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: AppColors.indigo.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: const Icon(Icons.lock_outline_rounded,
+                      size: 20, color: AppColors.indigo),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Masuk terlebih dahulu untuk melihat teman belajar yang cocok dengan skill-mu.',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (featured != null)
+          _MatchCard(
+            match: featured,
+            onRequest: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RequestScreen(),
+              ),
+            ),
+          ),
+      ],
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
@@ -419,116 +520,70 @@ class _HomePage extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 26),
-        _SectionHeading(
-          eyebrow: 'KEAHLIAN',
-          title: 'Skill kamu',
-          action: 'Lihat profil',
-          onTap: () =>
-              context.findAncestorStateOfType<_AppShellState>()?._goToProfile(),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 740) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: nextSessionSection),
+                  const SizedBox(width: 18),
+                  Expanded(child: matchSection),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                nextSessionSection,
+                const SizedBox(height: 26),
+                matchSection,
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.ink, width: 1.3),
+        if (!isGuest) ...[
+          const SizedBox(height: 26),
+          _SectionHeading(
+            eyebrow: 'KEAHLIAN',
+            title: 'Skill kamu',
+            action: 'Lihat profil',
+            onTap: () => context
+                .findAncestorStateOfType<_AppShellState>()
+                ?._goToProfile(),
           ),
-          child: isGuest
-              ? Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Masuk terlebih dahulu untuk menambahkan skill dan profilmu.',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AuthScreen(),
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      child: const Text('Masuk'),
-                    ),
-                  ],
-                )
-              : Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ...teachSkills.map(
-                      (skill) => _SkillTag(
-                        label: 'Bisa mengajar · ${_prettySkill(skill)}',
-                        color: AppColors.surfaceMuted,
-                        dotColor: AppColors.ochre,
-                      ),
-                    ),
-                    ...learnSkills.map(
-                      (skill) => _SkillTag(
-                        label: 'Ingin belajar · ${_prettySkill(skill)}',
-                        color: AppColors.pineSoft,
-                        dotColor: AppColors.pine,
-                      ),
-                    ),
-                    if (teachSkills.isEmpty && learnSkills.isEmpty)
-                      const Text('Tambahkan skill di profil untuk memulai.'),
-                  ],
-                ),
-        ),
-        const SizedBox(height: 26),
-        _SectionHeading(
-          eyebrow: 'BERDASARKAN SKILL-MU',
-          title: 'Partner paling cocok',
-          action: 'Lihat semua',
-          onTap: () => context
-              .findAncestorStateOfType<_AppShellState>()
-              ?._goToDiscover(),
-        ),
-        const SizedBox(height: 12),
-        if (isGuest)
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.ink, width: 1.3),
             ),
-            child: Row(
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                ...teachSkills.map(
+                  (skill) => _SkillTag(
+                    label: 'Bisa mengajar · ${_prettySkill(skill)}',
+                    color: AppColors.surfaceMuted,
+                    dotColor: AppColors.ochre,
+                  ),
+                ),
+                ...learnSkills.map(
+                  (skill) => _SkillTag(
+                    label: 'Ingin belajar · ${_prettySkill(skill)}',
                     color: AppColors.pineSoft,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.lock_outline_rounded,
-                      size: 20, color: AppColors.pine),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Masuk terlebih dahulu untuk melihat teman belajar yang cocok dengan skill-mu.',
-                    style: TextStyle(fontSize: 13),
+                    dotColor: AppColors.pine,
                   ),
                 ),
+                if (teachSkills.isEmpty && learnSkills.isEmpty)
+                  const Text('Tambahkan skill di profil untuk memulai.'),
               ],
             ),
-          )
-        else if (featured != null)
-          _MatchCard(
-            match: featured,
-            onRequest: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const RequestScreen(),
-              ),
-            ),
           ),
+        ],
       ],
     );
   }
@@ -1351,12 +1406,14 @@ class _SectionHeading extends StatelessWidget {
     required this.title,
     this.eyebrow,
     this.action,
+    this.actionIcon,
     this.onTap,
   });
 
   final String? eyebrow;
   final String title;
   final String? action;
+  final IconData? actionIcon;
   final VoidCallback? onTap;
 
   @override
@@ -1388,16 +1445,26 @@ class _SectionHeading extends StatelessWidget {
                   ),
                 ),
               ),
-              if (action != null) ...[
+              if (action != null || actionIcon != null) ...[
                 Container(
                   width: 1.2,
                   height: 18,
                   color: AppColors.ink.withValues(alpha: 0.35),
                 ),
-                TextButton(
-                  onPressed: onTap,
-                  child: Text(action!, style: const TextStyle(fontSize: 12.5)),
-                ),
+                if (action != null)
+                  TextButton(
+                    onPressed: onTap,
+                    child:
+                        Text(action!, style: const TextStyle(fontSize: 12.5)),
+                  )
+                else
+                  IconButton(
+                    onPressed: onTap,
+                    tooltip: 'Lihat sesi',
+                    icon: Icon(actionIcon, color: AppColors.ink, size: 22),
+                    constraints:
+                        const BoxConstraints(minWidth: 40, minHeight: 36),
+                  ),
               ],
             ],
           ),
@@ -1405,6 +1472,307 @@ class _SectionHeading extends StatelessWidget {
           Container(height: 1.2, color: AppColors.ink.withValues(alpha: 0.8)),
         ],
       );
+}
+
+SessionBookingDraft? _pickNearestBooking(List<SessionBookingDraft> bookings) {
+  if (bookings.isEmpty) return null;
+  final now = DateTime.now();
+  final upcoming = bookings.where((b) => !b.endTime.isBefore(now)).toList()
+    ..sort((a, b) => a.startTime.compareTo(b.startTime));
+  if (upcoming.isNotEmpty) return upcoming.first;
+  final sorted = [...bookings]..sort((a, b) => b.startTime.compareTo(a.startTime));
+  return sorted.first;
+}
+
+class _NearestSessionCard extends StatelessWidget {
+  const _NearestSessionCard({
+    required this.isGuest,
+    required this.booking,
+    required this.partnerName,
+    required this.onOpenBooking,
+    required this.onSignIn,
+  });
+
+  final bool isGuest;
+  final SessionBookingDraft? booking;
+  final String? partnerName;
+  final VoidCallback onOpenBooking;
+  final VoidCallback onSignIn;
+
+  static const _shortMonths = [
+    'JAN',
+    'FEB',
+    'MAR',
+    'APR',
+    'MEI',
+    'JUN',
+    'JUL',
+    'AGU',
+    'SEP',
+    'OKT',
+    'NOV',
+    'DES',
+  ];
+
+  String _timeEyebrow(SessionBookingDraft b) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(b.date.year, b.date.month, b.date.day);
+    final hh = b.startTime.hour.toString().padLeft(2, '0');
+    final mm = b.startTime.minute.toString().padLeft(2, '0');
+    if (target == today) return 'HARI INI · $hh.$mm';
+    if (target == today.add(const Duration(days: 1))) {
+      return 'BESOK · $hh.$mm';
+    }
+    return '${b.date.day} ${_shortMonths[b.date.month - 1]} · $hh.$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (booking == null) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: AppColors.ink, width: 1.3),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.12),
+              offset: const Offset(0, 3),
+              blurRadius: 0,
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.ochre,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: AppColors.ink, width: 1.2),
+              ),
+              child: const Icon(
+                Icons.event_available_outlined,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'BELUM ADA SESI',
+                    style: TextStyle(
+                      color: AppColors.indigo,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.9,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    isGuest
+                        ? 'Masuk untuk menjadwalkan sesi'
+                        : 'Belum ada sesi terjadwal',
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isGuest
+                        ? 'Terima permintaan SkillSwap lalu atur jadwal belajarmu.'
+                        : 'Atur jadwal sesi dari tab Sesi setelah permintaan diterima.',
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: isGuest ? onSignIn : onOpenBooking,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(isGuest ? 'Masuk' : 'Jadwalkan'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final b = booking!;
+    final durationMinutes = b.endTime.difference(b.startTime).inMinutes;
+    final isOnline = b.mode == 'online';
+    final monthLabel = _shortMonths[(b.date.month - 1).clamp(0, 11)];
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onOpenBooking,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: AppColors.ink, width: 1.4),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.ink.withValues(alpha: 0.14),
+              offset: const Offset(0, 3),
+              blurRadius: 0,
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 58,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.ochre,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${b.date.day}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      height: 1.05,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    monthLabel,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _timeEyebrow(b),
+                    style: const TextStyle(
+                      color: AppColors.indigo,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.9,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    _prettySkill(b.skillId),
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    partnerName?.isNotEmpty == true
+                        ? 'bersama $partnerName'
+                        : 'Sesi SkillSwap terjadwal',
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      if (durationMinutes > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.schedule_outlined,
+                                size: 13, color: AppColors.inkMuted),
+                            const SizedBox(width: 4),
+                            Text(
+                              '$durationMinutes menit',
+                              style: const TextStyle(
+                                color: AppColors.inkMuted,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isOnline
+                                ? Icons.videocam_outlined
+                                : Icons.place_outlined,
+                            size: 13,
+                            color: AppColors.inkMuted,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isOnline ? 'Online' : 'Tatap muka',
+                            style: const TextStyle(
+                              color: AppColors.inkMuted,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              width: 42,
+              height: 42,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.pineSoft,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(
+                  color: AppColors.indigo.withValues(alpha: 0.45),
+                  width: 1.2,
+                ),
+              ),
+              child: Icon(
+                isOnline ? Icons.videocam_outlined : Icons.place_outlined,
+                color: AppColors.indigo,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SkillTag extends StatelessWidget {
