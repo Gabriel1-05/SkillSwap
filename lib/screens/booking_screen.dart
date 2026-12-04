@@ -118,7 +118,7 @@ class _BookingScreenState extends State<BookingScreen> {
                     ),
                     const SizedBox(height: 12),
                     const Text(
-                      'Masuk atau daftar dengan akun Firebase agar kamu bisa mengatur jadwal sesi belajar bersama temanmu.',
+                      'Masuk atau daftar agar kamu bisa mengatur jadwal sesi belajar bersama temanmu.',
                       style: TextStyle(fontSize: 13.5),
                     ),
                     const SizedBox(height: 16),
@@ -128,7 +128,7 @@ class _BookingScreenState extends State<BookingScreen> {
                             builder: (_) => const AuthScreen()),
                       ),
                       icon: const Icon(Icons.login),
-                      label: const Text('Masuk atau daftar dengan Firebase'),
+                      label: const Text('Masuk atau daftar'),
                     ),
                   ],
                 ),
