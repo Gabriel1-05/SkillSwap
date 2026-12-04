@@ -321,27 +321,43 @@ class _HomePage extends StatelessWidget {
               ),
             ),
             InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => context
-                  .findAncestorStateOfType<_AppShellState>()
-                  ?._goToProfile(),
+              borderRadius: BorderRadius.circular(6),
+              onTap: () {
+                if (isGuest) {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => const AuthScreen()),
+                  );
+                } else {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SentRequestsScreen(),
+                    ),
+                  );
+                }
+              },
               child: Container(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.pineSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderStrong),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppColors.ink, width: 1.4),
                 ),
-                child: Text(
-                  greetingName.isEmpty
-                      ? '?'
-                      : greetingName.substring(0, 1).toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.pine,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                child: Badge(
+                  isLabelVisible: !isGuest &&
+                      (context
+                                  .watch<SentRequestProvider?>()
+                                  ?.pendingIncomingCount ??
+                              0) >
+                          0,
+                  backgroundColor: AppColors.ochre,
+                  smallSize: 8,
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: AppColors.ink,
+                    size: 22,
                   ),
                 ),
               ),
@@ -403,6 +419,7 @@ class _HomePage extends StatelessWidget {
         ],
         const SizedBox(height: 26),
         _SectionHeading(
+          eyebrow: 'KEAHLIAN',
           title: 'Skill kamu',
           action: 'Lihat profil',
           onTap: () =>
@@ -413,8 +430,8 @@ class _HomePage extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.ink, width: 1.3),
           ),
           child: isGuest
               ? Row(
@@ -465,7 +482,8 @@ class _HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 26),
         _SectionHeading(
-          title: 'Teman yang cocok',
+          eyebrow: 'BERDASARKAN SKILL-MU',
+          title: 'Partner paling cocok',
           action: 'Lihat semua',
           onTap: () => context
               .findAncestorStateOfType<_AppShellState>()
@@ -686,12 +704,27 @@ class _MatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = match.user;
+    final currentUser = context.watch<DiscoverProvider>().currentUser;
+    final teachLabel = currentUser.teachSkillIds.isEmpty
+        ? null
+        : _prettySkill(currentUser.teachSkillIds.first);
+    final learnLabel = user.teachSkillIds.isEmpty
+        ? null
+        : _prettySkill(user.teachSkillIds.first);
+    final initials = user.name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .take(2)
+        .map((p) => p[0].toUpperCase())
+        .join();
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.ink, width: 1.4),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -699,19 +732,19 @@ class _MatchCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 48,
+                height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.ochreSoft,
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: const Color(0xFFEBD3A9)),
+                  color: AppColors.ochre,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.ink, width: 1.4),
                 ),
                 child: Text(
-                  user.name.isEmpty ? '?' : user.name.substring(0, 1),
+                  initials.isEmpty ? '?' : initials,
                   style: const TextStyle(
-                    color: AppColors.ochreInk,
-                    fontSize: 18,
+                    color: Colors.white,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -735,28 +768,29 @@ class _MatchCard extends StatelessWidget {
               ),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                 decoration: BoxDecoration(
-                  color: AppColors.pineSoft,
-                  borderRadius: BorderRadius.circular(10),
+                  color: AppColors.lime,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.ink, width: 1.4),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Text(
                       '${match.displayPercent}%',
                       style: const TextStyle(
-                        color: AppColors.pine,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
                         height: 1.05,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                     const Text(
-                      'KECOCOKAN',
+                      'COCOK',
                       style: TextStyle(
-                        color: AppColors.inkMuted,
+                        color: AppColors.ink,
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.7,
@@ -767,8 +801,78 @@ class _MatchCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          const Divider(),
+          if (learnLabel != null || teachLabel != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: const BoxDecoration(
+                color: AppColors.surfaceMuted,
+                border: Border(
+                  left: BorderSide(color: AppColors.indigo, width: 3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'KAMU BELAJAR',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          learnLabel ?? '-',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(Icons.swap_horiz_rounded,
+                        size: 20, color: AppColors.indigo),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'KAMU AJARKAN',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: AppColors.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          teachLabel ?? '-',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(children: [
             const Icon(Icons.star_rounded, color: AppColors.ochre, size: 18),
@@ -817,17 +921,17 @@ class _MatchCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: AppColors.pineSoft,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.swap_horiz_rounded,
-                      size: 16, color: AppColors.pine),
+                      size: 16, color: AppColors.indigo),
                   SizedBox(width: 6),
                   Text('Pertukaran dua arah',
                       style: TextStyle(
-                          color: AppColors.pine,
+                          color: AppColors.indigo,
                           fontWeight: FontWeight.w700,
                           fontSize: 12))
                 ],
@@ -1242,26 +1346,64 @@ class _DiscoveryError extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({required this.title, this.action, this.onTap});
+  const _SectionHeading({
+    required this.title,
+    this.eyebrow,
+    this.action,
+    this.onTap,
+  });
 
+  final String? eyebrow;
   final String title;
   final String? action;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        Expanded(
-            child: Text(title,
-                style: const TextStyle(
-                    fontSize: 17,
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (eyebrow != null) ...[
+            Text(
+              eyebrow!,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.1,
+                color: AppColors.inkMuted,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                    color: AppColors.ink))),
-        if (action != null)
-          TextButton(
-              onPressed: onTap,
-              child: Text(action!, style: const TextStyle(fontSize: 12.5))),
-      ]);
+                    letterSpacing: -0.3,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              if (action != null) ...[
+                Container(
+                  width: 1.2,
+                  height: 18,
+                  color: AppColors.ink.withValues(alpha: 0.35),
+                ),
+                TextButton(
+                  onPressed: onTap,
+                  child: Text(action!, style: const TextStyle(fontSize: 12.5)),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Container(height: 1.2, color: AppColors.ink.withValues(alpha: 0.8)),
+        ],
+      );
 }
 
 class _SkillTag extends StatelessWidget {
@@ -1415,77 +1557,162 @@ class _HeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(color: AppColors.pine),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.lime,
+            offset: Offset(4, 4),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
         child: CustomPaint(
           painter: _HeroGridPainter(),
           child: Padding(
             padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppColors.pineDark,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF2D856D)),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.swap_horiz_rounded,
-                          color: Color(0xFFFFD58A), size: 15),
-                      SizedBox(width: 6),
-                      Text(
-                        'PERTUKARAN SKILL KAMPUS',
-                        style: TextStyle(
-                          color: Color(0xFFFFD58A),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.0,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final showGraphic = constraints.maxWidth >= 320;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.auto_awesome,
+                                  color: AppColors.lime, size: 14),
+                              SizedBox(width: 6),
+                              Text(
+                                'PILIHAN UNTUKMU',
+                                style: TextStyle(
+                                  color: AppColors.lime,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Satu skill-mu bisa\nmembuka skill baru.',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              height: 1.15,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          FilledButton.icon(
+                            onPressed: onExplore,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.lime,
+                              foregroundColor: AppColors.ink,
+                              minimumSize: const Size(0, 42),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            icon: const Icon(Icons.arrow_forward_rounded,
+                                size: 17),
+                            label: const Text('Temukan partner'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (showGraphic) ...[
+                      const SizedBox(width: 14),
+                      SizedBox(
+                        width: 96,
+                        height: 110,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
+                          children: [
+                            Transform.rotate(
+                              angle: -0.18,
+                              child: Container(
+                                width: 64,
+                                height: 64,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    width: 1.4,
+                                  ),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: const Icon(
+                                  Icons.swap_horiz_rounded,
+                                  color: AppColors.lime,
+                                  size: 28,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Transform.rotate(
+                                angle: 0.14,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.lime,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: const Text(
+                                    'Py',
+                                    style: TextStyle(
+                                      color: AppColors.ink,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              bottom: 4,
+                              left: 2,
+                              child: Transform.rotate(
+                                angle: -0.12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  child: const Text(
+                                    'UI',
+                                    style: TextStyle(
+                                      color: AppColors.ink,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Belajar satu hal baru.\nBagikan yang kamu tahu.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    height: 1.15,
-                    letterSpacing: -0.4,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Skill tumbuh lebih cepat saat dipelajari bersama.',
-                  style: TextStyle(
-                    color: Color(0xFFD8E8DF),
-                    fontSize: 13.5,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                FilledButton.icon(
-                  onPressed: onExplore,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFFFD58A),
-                    foregroundColor: AppColors.ink,
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                  ),
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                  label: const Text('Jelajahi teman belajar'),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -1528,8 +1755,8 @@ class _StatStrip extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.ink, width: 1.4),
       ),
       child: IntrinsicHeight(
         child: Row(
