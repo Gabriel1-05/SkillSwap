@@ -58,7 +58,7 @@ void main() {
 
     expect(find.text('Masuk terlebih dahulu untuk mengirim permintaan.'),
         findsOneWidget);
-    expect(find.text('Masuk dengan Firebase'), findsOneWidget);
+    expect(find.text('Masuk'), findsOneWidget);
     expect(repository.candidateLoadCount, 0);
   });
 

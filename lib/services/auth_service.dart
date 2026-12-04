@@ -169,10 +169,14 @@ class AuthService {
       case 'cancelled-popup-request':
       case 'web-context-canceled':
         return 'Masuk dengan Google dibatalkan.';
+      case 'popup-blocked':
+        return 'Popup diblokir browser. Izinkan popup lalu coba lagi.';
+      case 'unauthorized-domain':
+        return 'Domain ini belum terdaftar di Authorized domains Firebase.';
       case 'operation-not-allowed':
         return 'Masuk dengan Google belum diaktifkan di Firebase Console.';
       default:
-        return 'Terjadi kesalahan, silakan coba lagi.';
+        return 'Terjadi kesalahan ($code), silakan coba lagi.';
     }
   }
 }

@@ -110,8 +110,7 @@ class _AppShellState extends State<AppShell> {
           setState(() => _selectedIndex = index);
           if (index == 2) context.read<LocalDataProvider>().loadAll();
           if (index == 3 && uid != null) {
-            unawaited(
-                context.read<BookingProvider>().loadAcceptedSkillSwaps());
+            unawaited(context.read<BookingProvider>().loadAcceptedSkillSwaps());
           }
         }
 
@@ -354,8 +353,7 @@ class _HomePage extends StatelessWidget {
             (context.watch<SentRequestProvider?>()?.pendingIncomingCount ?? 0) >
                 0) ...[
           _PendingRequestAlert(
-            count:
-                context.watch<SentRequestProvider?>()!.pendingIncomingCount,
+            count: context.watch<SentRequestProvider?>()!.pendingIncomingCount,
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const SentRequestsScreen(),
@@ -423,7 +421,7 @@ class _HomePage extends StatelessWidget {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Masuk dengan akun Firebase untuk menambahkan skill dan profilmu.',
+                        'Masuk terlebih dahulu untuk menambahkan skill dan profilmu.',
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
@@ -575,17 +573,16 @@ class _DiscoverPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Daftar atau masuk dengan akun Firebase agar kami bisa mencocokkan teman belajar sesuai skill dan jadwalmu.',
+                  'Daftar atau masuk agar kami bisa mencocokkan teman belajar sesuai skill dan jadwalmu.',
                   style: TextStyle(fontSize: 13.5),
                 ),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => const AuthScreen()),
+                    MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
                   ),
                   icon: const Icon(Icons.login),
-                  label: const Text('Masuk atau daftar dengan Firebase'),
+                  label: const Text('Masuk atau daftar'),
                 ),
               ],
             ),
@@ -594,10 +591,9 @@ class _DiscoverPage extends StatelessWidget {
           const SizedBox(height: 16),
           Builder(
             builder: (context) {
-              final pending = context
-                      .watch<SentRequestProvider?>()
-                      ?.pendingIncomingCount ??
-                  0;
+              final pending =
+                  context.watch<SentRequestProvider?>()?.pendingIncomingCount ??
+                      0;
               return OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -918,7 +914,7 @@ class _ProfilePageState extends State<_ProfilePage> {
         .where((value) => value.trim().isNotEmpty)
         .join(' · ');
     final education = isGuest
-        ? 'Belum masuk ke akun Firebase'
+        ? 'Belum masuk'
         : profile == null
             ? profileProvider?.isLoading == true
                 ? 'Memuat profil...'
@@ -1033,7 +1029,7 @@ class _ProfilePageState extends State<_ProfilePage> {
               MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
             ),
             icon: const Icon(Icons.login),
-            label: const Text('Masuk atau daftar dengan Firebase'),
+            label: const Text('Masuk atau daftar'),
           ),
         ] else ...[
           const SizedBox(height: 22),
@@ -1180,7 +1176,7 @@ class _ProfilePageState extends State<_ProfilePage> {
             ),
           const SizedBox(height: 10),
           Center(
-              child: Text('Firebase: ${auth.user!.email ?? auth.user!.uid}',
+              child: Text('Akun: ${auth.user!.email ?? auth.user!.uid}',
                   style: const TextStyle(
                       fontSize: 12.5, color: AppColors.inkMuted))),
           const SizedBox(height: 10),
@@ -1197,7 +1193,7 @@ class _ProfilePageState extends State<_ProfilePage> {
             icon: const Icon(Icons.logout),
             label: auth.state == ViewState.loading
                 ? const Text('Sedang keluar...')
-                : const Text('Keluar dari Firebase'),
+                : const Text('Keluar'),
           ),
         ],
       ],
