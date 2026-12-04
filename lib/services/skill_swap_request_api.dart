@@ -79,8 +79,7 @@ class FirestoreSkillSwapRequestDataSource
           .map(_mapSnapshotDocs);
 
   @override
-  Stream<List<Map<String, dynamic>>> watchIncomingRequests(
-          String receiverId) =>
+  Stream<List<Map<String, dynamic>>> watchIncomingRequests(String receiverId) =>
       _firestore
           .collection('requests')
           .where('receiver_id', isEqualTo: receiverId)
@@ -157,8 +156,7 @@ class UnconfiguredSkillSwapRequestDataSource
       const Stream.empty();
 
   @override
-  Stream<List<Map<String, dynamic>>> watchIncomingRequests(
-          String receiverId) =>
+  Stream<List<Map<String, dynamic>>> watchIncomingRequests(String receiverId) =>
       const Stream.empty();
 
   @override

@@ -300,8 +300,9 @@ class _BookingScreenState extends State<BookingScreen> {
               Text(
                 'Lokasi tersimpan lokal: ${location.latitude.toStringAsFixed(5)}, ${location.longitude.toStringAsFixed(5)} (akurasi ±${location.accuracyMeters.round()} m)',
                 style: const TextStyle(
-                  color: Color(0xFF1F6B57),
+                  color: AppColors.indigo,
                   fontSize: 12,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               TextButton.icon(
@@ -361,7 +362,7 @@ class _BookingScreenState extends State<BookingScreen> {
               child: const Text(
                 'Sesi berhasil dijadwalkan.',
                 style: TextStyle(
-                  color: Color(0xFF1F6B57),
+                  color: AppColors.indigo,
                   fontWeight: FontWeight.w700,
                 ),
               ),
