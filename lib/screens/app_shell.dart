@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -1578,6 +1579,7 @@ class _HeroBanner extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final showGraphic = constraints.maxWidth >= 320;
+                final isWide = constraints.maxWidth >= 520;
                 return Row(
                   children: [
                     Expanded(
@@ -1633,80 +1635,12 @@ class _HeroBanner extends StatelessWidget {
                       ),
                     ),
                     if (showGraphic) ...[
-                      const SizedBox(width: 14),
+                      SizedBox(width: isWide ? 20 : 10),
                       SizedBox(
-                        width: 96,
-                        height: 110,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            Transform.rotate(
-                              angle: -0.18,
-                              child: Container(
-                                width: 64,
-                                height: 64,
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.22),
-                                    width: 1.4,
-                                  ),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: const Icon(
-                                  Icons.swap_horiz_rounded,
-                                  color: AppColors.lime,
-                                  size: 28,
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: Transform.rotate(
-                                angle: 0.14,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.lime,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                  child: const Text(
-                                    'Py',
-                                    style: TextStyle(
-                                      color: AppColors.ink,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 4,
-                              left: 2,
-                              child: Transform.rotate(
-                                angle: -0.12,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                  child: const Text(
-                                    'UI',
-                                    style: TextStyle(
-                                      color: AppColors.ink,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                        width: isWide ? 210 : 124,
+                        height: isWide ? 130 : 104,
+                        child: CustomPaint(
+                          painter: _AstronautSwapPainter(),
                         ),
                       ),
                     ],
@@ -1724,15 +1658,320 @@ class _HeroBanner extends StatelessWidget {
 class _HeroGridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    final orbitPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
-    final center = Offset(size.width - 12, 24);
-    for (final radius in [44.0, 82.0, 120.0]) {
-      canvas.drawCircle(center, radius, paint);
+    final center = Offset(size.width - 70, size.height * 0.5);
+    for (final radius in [46.0, 86.0, 128.0]) {
+      canvas.drawCircle(center, radius, orbitPaint);
     }
+
+    // Crisp editorial stars & dots across the night-sky banner.
+    final whiteDot = Paint()..color = Colors.white.withValues(alpha: 0.45);
+    final dimDot = Paint()..color = Colors.white.withValues(alpha: 0.22);
+    final limeStar = Paint()..color = AppColors.lime.withValues(alpha: 0.85);
+    final whiteStar = Paint()..color = Colors.white.withValues(alpha: 0.72);
+    final coralStar = Paint()..color = AppColors.ochre.withValues(alpha: 0.78);
+
+    final dots = <Offset>[
+      Offset(size.width * 0.26, 18),
+      Offset(size.width * 0.44, 28),
+      Offset(size.width * 0.56, 16),
+      Offset(size.width * 0.62, size.height - 22),
+      Offset(size.width * 0.36, size.height - 18),
+      Offset(size.width * 0.74, 20),
+      Offset(size.width - 24, 18),
+      Offset(size.width - 18, size.height - 20),
+      Offset(18, size.height - 16),
+    ];
+    for (var i = 0; i < dots.length; i++) {
+      canvas.drawCircle(dots[i], i.isEven ? 1.7 : 1.1, i % 3 == 0 ? whiteDot : dimDot);
+    }
+
+    _drawFourPointStar(canvas, Offset(size.width * 0.34, 22), 5.5, limeStar);
+    _drawFourPointStar(canvas, Offset(size.width * 0.51, size.height * 0.32), 4.5, whiteStar);
+    _drawFourPointStar(canvas, Offset(size.width * 0.60, size.height - 32), 5.0, coralStar);
+    _drawFourPointStar(canvas, Offset(size.width * 0.78, size.height - 18), 4.0, limeStar);
+    _drawFourPointStar(canvas, Offset(size.width - 28, 34), 4.5, whiteStar);
+  }
+
+  void _drawFourPointStar(
+      Canvas canvas, Offset center, double r, Paint paint) {
+    final inner = r * 0.28;
+    final path = Path()
+      ..moveTo(center.dx, center.dy - r)
+      ..lineTo(center.dx + inner, center.dy - inner)
+      ..lineTo(center.dx + r, center.dy)
+      ..lineTo(center.dx + inner, center.dy + inner)
+      ..lineTo(center.dx, center.dy + r)
+      ..lineTo(center.dx - inner, center.dy + inner)
+      ..lineTo(center.dx - r, center.dy)
+      ..lineTo(center.dx - inner, center.dy - inner)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _AstronautSwapPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 210, size.height / 130);
+
+    final outline = Paint()
+      ..color = AppColors.ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+
+    final suitFill = Paint()..color = Colors.white;
+    final packFill = Paint()..color = AppColors.surfaceMuted;
+    final visorFill = Paint()..color = AppColors.ink;
+    final limeFill = Paint()..color = AppColors.lime;
+    final coralFill = Paint()..color = AppColors.ochre;
+    final indigoFill = Paint()..color = AppColors.indigo;
+
+    // 1. Exchange arcs between the two astronauts (top: star -> right, bottom: moon -> left).
+    final topArcPaint = Paint()
+      ..color = AppColors.lime
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    final topArc = Path()
+      ..moveTo(76, 30)
+      ..quadraticBezierTo(105, 10, 134, 30);
+    canvas.drawPath(topArc, topArcPaint);
+    _drawArrowHead(canvas, const Offset(134, 30), const Offset(126, 25),
+        const Offset(129, 34), topArcPaint);
+
+    final bottomArcPaint = Paint()
+      ..color = AppColors.ochre
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    final bottomArc = Path()
+      ..moveTo(134, 102)
+      ..quadraticBezierTo(105, 122, 76, 102);
+    canvas.drawPath(bottomArc, bottomArcPaint);
+    _drawArrowHead(canvas, const Offset(76, 102), const Offset(84, 107),
+        const Offset(81, 98), bottomArcPaint);
+
+    // 2. Left Astronaut (tilted slightly, holding a bright Lime Star).
+    canvas.save();
+    canvas.translate(42, 72);
+    canvas.rotate(-0.10);
+    _drawAstronaut(
+      canvas,
+      facingRight: true,
+      suitFill: suitFill,
+      packFill: packFill,
+      visorFill: visorFill,
+      accentFill: coralFill,
+      outline: outline,
+    );
+    canvas.restore();
+
+    // Star held by Left Astronaut's extended hand.
+    _drawFivePointStar(canvas, const Offset(85, 56), 12.5, limeFill, outline);
+
+    // 3. Right Astronaut (tilted slightly, holding a Crescent Moon).
+    canvas.save();
+    canvas.translate(168, 66);
+    canvas.rotate(0.10);
+    _drawAstronaut(
+      canvas,
+      facingRight: false,
+      suitFill: suitFill,
+      packFill: packFill,
+      visorFill: visorFill,
+      accentFill: indigoFill,
+      outline: outline,
+    );
+    canvas.restore();
+
+    // Crescent Moon held by Right Astronaut's extended hand.
+    _drawCrescentMoon(canvas, const Offset(125, 72), 12.0, coralFill, outline);
+
+    // 4. Tiny crisp sparkles around the swap.
+    final sparklePaint = Paint()..color = Colors.white.withValues(alpha: 0.9);
+    _drawSparkle(canvas, const Offset(105, 42), 4.0, sparklePaint);
+    _drawSparkle(canvas, const Offset(105, 90), 3.5, limeFill);
+
+    canvas.restore();
+  }
+
+  void _drawAstronaut(
+    Canvas canvas, {
+    required bool facingRight,
+    required Paint suitFill,
+    required Paint packFill,
+    required Paint visorFill,
+    required Paint accentFill,
+    required Paint outline,
+  }) {
+    final dir = facingRight ? 1.0 : -1.0;
+
+    // Backpack.
+    final packRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(-14 * dir, 4), width: 12, height: 26),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(packRect, packFill);
+    canvas.drawRRect(packRect, outline);
+
+    // Legs.
+    final leftLeg = RRect.fromRectAndRadius(
+      Rect.fromLTWH(-10, 16, 8, 18),
+      const Radius.circular(4),
+    );
+    final rightLeg = RRect.fromRectAndRadius(
+      Rect.fromLTWH(2, 14, 8, 18),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(leftLeg, suitFill);
+    canvas.drawRRect(leftLeg, outline);
+    canvas.drawRRect(rightLeg, suitFill);
+    canvas.drawRRect(rightLeg, outline);
+
+    // Torso.
+    final torso = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: const Offset(0, 4), width: 24, height: 28),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(torso, suitFill);
+    canvas.drawRRect(torso, outline);
+
+    // Chest control badge.
+    final badge = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(2 * dir, 3), width: 10, height: 8),
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(badge, accentFill);
+    canvas.drawRRect(badge, outline);
+
+    // Extended arm reaching toward center.
+    final armPath = Path()
+      ..moveTo(9 * dir, -2)
+      ..lineTo(31 * dir, -8)
+      ..lineTo(33 * dir, -1)
+      ..lineTo(10 * dir, 6)
+      ..close();
+    canvas.drawPath(armPath, suitFill);
+    canvas.drawPath(armPath, outline);
+
+    // Back arm.
+    final backArm = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(-12 * dir, 6), width: 8, height: 15),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(backArm, suitFill);
+    canvas.drawRRect(backArm, outline);
+
+    // Helmet.
+    const headCenter = Offset(0, -18);
+    canvas.drawCircle(headCenter, 15.5, suitFill);
+    canvas.drawCircle(headCenter, 15.5, outline);
+
+    // Visor.
+    final visor = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: Offset(3.5 * dir, -18),
+        width: 19,
+        height: 14,
+      ),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(visor, visorFill);
+
+    // Visor reflection highlight.
+    final reflectionPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.7)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(1 * dir, -22),
+      Offset(7 * dir, -21),
+      reflectionPaint,
+    );
+  }
+
+  void _drawFivePointStar(
+    Canvas canvas,
+    Offset center,
+    double outerR,
+    Paint fill,
+    Paint outline,
+  ) {
+    final innerR = outerR * 0.45;
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final angle = -math.pi / 2 + i * math.pi / 5;
+      final r = i.isEven ? outerR : innerR;
+      final p = Offset(
+        center.dx + math.cos(angle) * r,
+        center.dy + math.sin(angle) * r,
+      );
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, fill);
+    canvas.drawPath(path, outline);
+  }
+
+  void _drawCrescentMoon(
+    Canvas canvas,
+    Offset center,
+    double radius,
+    Paint fill,
+    Paint outline,
+  ) {
+    final outerCircle = Path()
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+    final cutout = Path()
+      ..addOval(Rect.fromCircle(
+        center: Offset(center.dx - radius * 0.45, center.dy - radius * 0.2),
+        radius: radius * 0.85,
+      ));
+    final crescent = Path.combine(PathOperation.difference, outerCircle, cutout);
+    canvas.drawPath(crescent, fill);
+    canvas.drawPath(crescent, outline);
+  }
+
+  void _drawArrowHead(
+    Canvas canvas,
+    Offset tip,
+    Offset wingA,
+    Offset wingB,
+    Paint paint,
+  ) {
+    canvas.drawLine(tip, wingA, paint);
+    canvas.drawLine(tip, wingB, paint);
+  }
+
+  void _drawSparkle(Canvas canvas, Offset center, double r, Paint paint) {
+    final inner = r * 0.28;
+    final path = Path()
+      ..moveTo(center.dx, center.dy - r)
+      ..lineTo(center.dx + inner, center.dy - inner)
+      ..lineTo(center.dx + r, center.dy)
+      ..lineTo(center.dx + inner, center.dy + inner)
+      ..lineTo(center.dx, center.dy + r)
+      ..lineTo(center.dx - inner, center.dy + inner)
+      ..lineTo(center.dx - r, center.dy)
+      ..lineTo(center.dx - inner, center.dy - inner)
+      ..close();
+    canvas.drawPath(path, paint);
   }
 
   @override
