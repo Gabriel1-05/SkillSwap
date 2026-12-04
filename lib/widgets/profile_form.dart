@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
 import '../core/utils/validators.dart';
 import '../models/profile_details.dart';
 
@@ -114,7 +115,7 @@ class _ProfileFormState extends State<ProfileForm> {
             const Text(
               'Edit profil',
               style: TextStyle(
-                color: Color(0xFF193A36),
+                color: AppColors.ink,
                 fontSize: 27,
                 fontWeight: FontWeight.w800,
               ),
@@ -203,8 +204,8 @@ class _ProfileFormState extends State<ProfileForm> {
                 liveRegion: true,
                 child: Text(
                   widget.statusMessage!,
-                  style: const TextStyle(
-                    color: Color(0xFF1F6B57),
+                  style: TextStyle(
+                    color: AppColors.indigo,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

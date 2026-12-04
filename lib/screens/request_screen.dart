@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
 import '../providers/auth_provider.dart';
@@ -303,7 +304,7 @@ class _RequestScreenState extends State<RequestScreen>
               child: const Text(
                 'Permintaan terkirim.',
                 style: TextStyle(
-                  color: Color(0xFF1F6B57),
+                  color: AppColors.indigo,
                   fontWeight: FontWeight.w700,
                 ),
               ),

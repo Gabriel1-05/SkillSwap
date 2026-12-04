@@ -58,7 +58,8 @@ class SentRequestProvider extends ChangeNotifier {
 
   void syncUser(String? userId) {
     final normalized = userId?.trim();
-    final target = (normalized == null || normalized.isEmpty) ? null : normalized;
+    final target =
+        (normalized == null || normalized.isEmpty) ? null : normalized;
     if (target == _listeningUid) return;
     _stopListening();
     _listeningUid = target;

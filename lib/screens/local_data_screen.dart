@@ -75,22 +75,24 @@ class _LocalDataScreenState extends State<LocalDataScreen>
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF193A36),
+                  letterSpacing: -0.5,
+                  color: AppColors.ink,
                 ),
               );
               final count = Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCE9DE),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.lime,
+                  border: Border.all(color: AppColors.ink, width: 1.3),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   '${provider.requests.length + provider.bookings.length} tersimpan',
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1F6B57),
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
                   ),
                 ),
               );
@@ -214,9 +216,9 @@ class _LocalDataScreenState extends State<LocalDataScreen>
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 22),
           decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.ink, width: 1.3),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -252,12 +254,12 @@ class _LocalDataScreenState extends State<LocalDataScreen>
               return TabBar(
                 controller: _tabController,
                 indicator: BoxDecoration(
-                  color: const Color(0xFF1F6B57),
-                  borderRadius: BorderRadius.circular(7),
+                  color: AppColors.ink,
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: Colors.white,
-                unselectedLabelColor: const Color(0xFF3D5147),
+                labelColor: AppColors.lime,
+                unselectedLabelColor: AppColors.inkMuted,
                 labelStyle: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -798,7 +800,7 @@ class _RequestCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const Icon(Icons.send_outlined,
-                  size: 16, color: Color(0xFF1F6B57)),
+                  size: 16, color: AppColors.indigo),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
@@ -806,7 +808,7 @@ class _RequestCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF193A36),
+                    color: AppColors.ink,
                   ),
                 ),
               ),
@@ -814,7 +816,7 @@ class _RequestCard extends StatelessWidget {
               _ActionButton(
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit permintaan',
-                  color: const Color(0xFF1F6B57),
+                  color: AppColors.ink,
                   onTap: onEdit),
               const SizedBox(width: 4),
               _ActionButton(
@@ -891,7 +893,7 @@ class _BookingCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               const Icon(Icons.event_outlined,
-                  size: 16, color: Color(0xFF1F6B57)),
+                  size: 16, color: AppColors.ochre),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
@@ -899,14 +901,14 @@ class _BookingCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF193A36),
+                    color: AppColors.ink,
                   ),
                 ),
               ),
               _ActionButton(
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit booking',
-                  color: const Color(0xFF1F6B57),
+                  color: AppColors.ink,
                   onTap: onEdit),
               const SizedBox(width: 4),
               _ActionButton(
@@ -975,7 +977,7 @@ class _DataRow extends StatelessWidget {
               value.isEmpty ? '—' : value,
               style: const TextStyle(
                 fontSize: 12,
-                color: Color(0xFF193A36),
+                color: AppColors.ink,
               ),
             ),
           ),
@@ -1054,7 +1056,7 @@ class _EmptyDataView extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 48, color: const Color(0xFF9CB9A8)),
+                Icon(icon, size: 48, color: AppColors.inkMuted),
                 const SizedBox(height: 16),
                 Text(
                   title,
@@ -1062,7 +1064,7 @@ class _EmptyDataView extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF193A36),
+                    color: AppColors.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1070,7 +1072,7 @@ class _EmptyDataView extends StatelessWidget {
                   subtitle,
                   textAlign: TextAlign.center,
                   style:
-                      const TextStyle(fontSize: 13, color: Color(0xFF68736E)),
+                      const TextStyle(fontSize: 13, color: AppColors.inkMuted),
                 ),
               ],
             ),
