@@ -520,28 +520,9 @@ class _HomePage extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 26),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 740) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: nextSessionSection),
-                  const SizedBox(width: 18),
-                  Expanded(child: matchSection),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                nextSessionSection,
-                const SizedBox(height: 26),
-                matchSection,
-              ],
-            );
-          },
-        ),
+        nextSessionSection,
+        const SizedBox(height: 26),
+        matchSection,
         if (!isGuest) ...[
           const SizedBox(height: 26),
           _SectionHeading(
