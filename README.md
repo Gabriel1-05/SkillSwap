@@ -9,6 +9,8 @@ Berbeda dari platform kursus pada umumnya, SkillSwap tidak berfokus pada transak
 Pengguna dapat menjadi **learner** sekaligus **mentor** bagi pengguna lain.
 
 > Dokumen ini adalah spesifikasi produk dan panduan penggunaan. Rancangan teknis lengkap (layer, skema Firestore, security rules, algoritma, kontrak service) ada di [`Architecture.md`](Architecture.md).
+>
+> Catatan analisis risiko keamanan (*izin perangkat, penyimpanan sensitif, dan log*) ada di [`docs/SECURITY_RISK_ANALYSIS.md`](docs/SECURITY_RISK_ANALYSIS.md).
 
 ---
 
