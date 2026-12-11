@@ -43,8 +43,15 @@ class AuthForm extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.ink, width: 1.5),
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppColors.lime,
+                    offset: Offset(5, 5),
+                    blurRadius: 0,
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
