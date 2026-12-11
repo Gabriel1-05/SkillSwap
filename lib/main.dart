@@ -37,6 +37,7 @@ import 'providers/profile_provider.dart';
 import 'providers/request_provider.dart';
 import 'providers/sent_request_provider.dart';
 import 'screens/app_shell.dart';
+import 'screens/auth_screen.dart';
 import 'services/local_skill_swap_repository.dart';
 import 'services/local_storage_service.dart';
 import 'services/profile_photo_service.dart';
@@ -232,13 +233,14 @@ class SkillSwapApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     return MaterialApp(
       title: 'SkillSwap',
       debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
       theme: AppTheme.light(),
-      home: const AppShell(),
+      home: auth.user == null ? const AuthScreen() : const AppShell(),
     );
   }
 }
