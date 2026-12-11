@@ -17,12 +17,14 @@ import 'package:skillswap/providers/discover_provider.dart';
 import 'package:skillswap/providers/local_data_provider.dart';
 import 'package:skillswap/providers/profile_photo_provider.dart';
 import 'package:skillswap/providers/request_provider.dart';
+import 'package:skillswap/screens/app_shell.dart';
 import 'package:skillswap/services/local_storage_service.dart';
 import 'package:skillswap/services/profile_photo_service.dart';
 import 'package:skillswap/services/skill_swap_repository.dart';
 
 void main() {
-  testWidgets('renders the SkillSwap home screen', (WidgetTester tester) async {
+  testWidgets('renders login screen first when user is signed out',
+      (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     final repository = InMemorySkillSwapRepository();
@@ -53,8 +55,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Halo, Tamu.'), findsOneWidget);
-    expect(find.text('Temukan'), findsOneWidget);
+    expect(find.text('SKILLSWAP'), findsOneWidget);
+    expect(find.text('Masuk dengan Google'), findsOneWidget);
   });
 
   testWidgets('adapts navigation for narrow and wide layouts',
@@ -87,7 +89,7 @@ void main() {
             create: (_) => LocalDataProvider(repository: repository),
           ),
         ],
-        child: const SkillSwapApp(),
+        child: const MaterialApp(home: AppShell()),
       ),
     );
     await tester.pumpAndSettle();

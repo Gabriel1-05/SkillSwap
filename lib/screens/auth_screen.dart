@@ -39,7 +39,7 @@ class _AuthScreenState extends State<AuthScreen> {
           )
         : await auth.login(_emailController.text, _passwordController.text);
     if (!mounted) return;
-    if (success) {
+    if (success && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
   }
@@ -58,7 +58,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final isLoading = auth.state == ViewState.loading;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: Navigator.of(context).canPop() ? AppBar() : null,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
