@@ -129,16 +129,27 @@ class _AppShellState extends State<AppShell> {
           }
         }
 
-        final pageContent = SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: useNavigationRail ? 1040 : double.infinity,
+        final pageContent = Stack(
+          children: [
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _EditorialCanvasPainter(),
+                ),
               ),
-              child: IndexedStack(index: _selectedIndex, children: pages),
             ),
-          ),
+            SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: useNavigationRail ? 1040 : double.infinity,
+                  ),
+                  child: IndexedStack(index: _selectedIndex, children: pages),
+                ),
+              ),
+            ),
+          ],
         );
 
         return Scaffold(
@@ -2058,6 +2069,101 @@ class _PendingRequestAlert extends StatelessWidget {
       ),
     );
   }
+}
+
+class _EditorialCanvasPainter extends CustomPainter {
+  const _EditorialCanvasPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 1. Subtle architectural dot-grid across the paper canvas.
+    final dotPaint = Paint()..color = AppColors.ink.withValues(alpha: 0.065);
+    const step = 28.0;
+    for (double x = 14; x < size.width; x += step) {
+      for (double y = 14; y < size.height; y += step) {
+        canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
+      }
+    }
+
+    // 2. Top-right subtle orbital rings + editorial star & coral dot.
+    final ringPaint = Paint()
+      ..color = AppColors.ink.withValues(alpha: 0.055)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    final topRight = Offset(size.width - 36, 56);
+    for (final r in [72.0, 128.0, 184.0]) {
+      canvas.drawCircle(topRight, r, ringPaint);
+    }
+
+    _drawFourPointStar(
+      canvas,
+      Offset(size.width - 52, 84),
+      10,
+      Paint()..color = AppColors.lime.withValues(alpha: 0.55),
+    );
+    _drawFourPointStar(
+      canvas,
+      Offset(size.width - 52, 84),
+      10,
+      Paint()
+        ..color = AppColors.ink.withValues(alpha: 0.22)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
+    canvas.drawCircle(
+      Offset(size.width - 118, 42),
+      4.5,
+      Paint()..color = AppColors.ochre.withValues(alpha: 0.28),
+    );
+
+    // 3. Bottom-left editorial geometric accents.
+    final bottomLeft = Offset(32, size.height - 48);
+    canvas.drawCircle(bottomLeft, 92, ringPaint);
+    canvas.drawCircle(bottomLeft, 148, ringPaint);
+
+    canvas.drawCircle(
+      Offset(42, size.height * 0.62),
+      5.5,
+      Paint()..color = AppColors.indigo.withValues(alpha: 0.16),
+    );
+    _drawFourPointStar(
+      canvas,
+      Offset(size.width * 0.14, size.height - 76),
+      8,
+      Paint()..color = AppColors.ochre.withValues(alpha: 0.25),
+    );
+
+    // 4. Right-edge subtle vertical rule on wide screens.
+    if (size.width >= 960) {
+      final marginLine = Paint()
+        ..color = AppColors.ink.withValues(alpha: 0.06)
+        ..strokeWidth = 1.0;
+      canvas.drawLine(
+        Offset(size.width - 36, 0),
+        Offset(size.width - 36, size.height),
+        marginLine,
+      );
+    }
+  }
+
+  void _drawFourPointStar(
+      Canvas canvas, Offset center, double r, Paint paint) {
+    final inner = r * 0.30;
+    final path = Path()
+      ..moveTo(center.dx, center.dy - r)
+      ..lineTo(center.dx + inner, center.dy - inner)
+      ..lineTo(center.dx + r, center.dy)
+      ..lineTo(center.dx + inner, center.dy + inner)
+      ..lineTo(center.dx, center.dy + r)
+      ..lineTo(center.dx - inner, center.dy + inner)
+      ..lineTo(center.dx - r, center.dy)
+      ..lineTo(center.dx - inner, center.dy - inner)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _HeroBanner extends StatelessWidget {
