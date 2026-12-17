@@ -2076,78 +2076,183 @@ class _EditorialCanvasPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 1. Subtle architectural dot-grid across the paper canvas.
-    final dotPaint = Paint()..color = AppColors.ink.withValues(alpha: 0.065);
-    const step = 28.0;
-    for (double x = 14; x < size.width; x += step) {
-      for (double y = 14; y < size.height; y += step) {
-        canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
+    // 1. Crisp Swiss architectural dot-grid + sparse '+' crosshairs.
+    final dotPaint = Paint()..color = AppColors.ink.withValues(alpha: 0.105);
+    final crossPaint = Paint()
+      ..color = AppColors.ink.withValues(alpha: 0.15)
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+
+    const step = 26.0;
+    var col = 0;
+    for (double x = 16; x < size.width; x += step) {
+      var row = 0;
+      for (double y = 16; y < size.height; y += step) {
+        if (col % 4 == 1 && row % 4 == 1) {
+          canvas.drawLine(Offset(x - 3, y), Offset(x + 3, y), crossPaint);
+          canvas.drawLine(Offset(x, y - 3), Offset(x, y + 3), crossPaint);
+        } else {
+          canvas.drawCircle(Offset(x, y), 1.1, dotPaint);
+        }
+        row++;
       }
+      col++;
     }
 
-    // 2. Top-right subtle orbital rings + editorial star & coral dot.
+    // 2. Subtle flat editorial corner color shapes (no blur).
+    canvas.drawCircle(
+      Offset(size.width - 28, 42),
+      96,
+      Paint()..color = AppColors.pineSoft.withValues(alpha: 0.55),
+    );
+    canvas.drawCircle(
+      Offset(28, size.height - 32),
+      110,
+      Paint()..color = AppColors.ochreSoft.withValues(alpha: 0.55),
+    );
+
+    // 3. Orbital rings in top-right & bottom-left.
     final ringPaint = Paint()
-      ..color = AppColors.ink.withValues(alpha: 0.055)
+      ..color = AppColors.ink.withValues(alpha: 0.085)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    final topRight = Offset(size.width - 36, 56);
-    for (final r in [72.0, 128.0, 184.0]) {
+      ..strokeWidth = 1.25;
+    final topRight = Offset(size.width - 42, 62);
+    for (final r in [68.0, 122.0, 178.0]) {
       canvas.drawCircle(topRight, r, ringPaint);
     }
 
-    _drawFourPointStar(
-      canvas,
-      Offset(size.width - 52, 84),
-      10,
-      Paint()..color = AppColors.lime.withValues(alpha: 0.55),
+    final bottomLeft = Offset(38, size.height - 52);
+    for (final r in [76.0, 134.0]) {
+      canvas.drawCircle(bottomLeft, r, ringPaint);
+    }
+
+    // 4. Constellation lines & stars in top-right.
+    final constLine = Paint()
+      ..color = AppColors.indigo.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
+    final c1 = Offset(size.width - 156, 36);
+    final c2 = Offset(size.width - 96, 78);
+    final c3 = Offset(size.width - 44, 48);
+    final c4 = Offset(size.width - 68, 128);
+    canvas.drawLine(c1, c2, constLine);
+    canvas.drawLine(c2, c3, constLine);
+    canvas.drawLine(c2, c4, constLine);
+
+    _drawOutlinedStar(canvas, c2, 9.5, AppColors.lime, alpha: 0.9);
+    _drawOutlinedStar(canvas, c1, 6.0, AppColors.ochre, alpha: 0.75);
+    _drawOutlinedStar(canvas, c3, 7.0, AppColors.indigo, alpha: 0.7);
+    canvas.drawCircle(c4, 3.8, Paint()..color = AppColors.ink.withValues(alpha: 0.28));
+
+    // 5. Ringed mini planet + stars in bottom-left.
+    final planetCenter = Offset(66, size.height - 92);
+    canvas.drawCircle(
+      planetCenter,
+      11,
+      Paint()..color = AppColors.lime.withValues(alpha: 0.8),
     );
-    _drawFourPointStar(
-      canvas,
-      Offset(size.width - 52, 84),
-      10,
+    canvas.drawCircle(
+      planetCenter,
+      11,
       Paint()
-        ..color = AppColors.ink.withValues(alpha: 0.22)
+        ..color = AppColors.ink.withValues(alpha: 0.45)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
+        ..strokeWidth = 1.3,
     );
-    canvas.drawCircle(
-      Offset(size.width - 118, 42),
-      4.5,
-      Paint()..color = AppColors.ochre.withValues(alpha: 0.28),
+    canvas.save();
+    canvas.translate(planetCenter.dx, planetCenter.dy);
+    canvas.rotate(-0.35);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 34, height: 10),
+      Paint()
+        ..color = AppColors.ink.withValues(alpha: 0.42)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.25,
     );
+    canvas.restore();
 
-    // 3. Bottom-left editorial geometric accents.
-    final bottomLeft = Offset(32, size.height - 48);
-    canvas.drawCircle(bottomLeft, 92, ringPaint);
-    canvas.drawCircle(bottomLeft, 148, ringPaint);
-
-    canvas.drawCircle(
-      Offset(42, size.height * 0.62),
-      5.5,
-      Paint()..color = AppColors.indigo.withValues(alpha: 0.16),
-    );
-    _drawFourPointStar(
+    _drawOutlinedStar(
       canvas,
-      Offset(size.width * 0.14, size.height - 76),
-      8,
-      Paint()..color = AppColors.ochre.withValues(alpha: 0.25),
+      Offset(124, size.height - 54),
+      7.5,
+      AppColors.ochre,
+      alpha: 0.8,
+    );
+    _drawOutlinedStar(
+      canvas,
+      Offset(36, size.height * 0.56),
+      6.5,
+      AppColors.indigo,
+      alpha: 0.65,
     );
 
-    // 4. Right-edge subtle vertical rule on wide screens.
+    // 6. Wide-screen editorial margin framing & geometric stamps.
     if (size.width >= 960) {
       final marginLine = Paint()
-        ..color = AppColors.ink.withValues(alpha: 0.06)
-        ..strokeWidth = 1.0;
+        ..color = AppColors.ink.withValues(alpha: 0.08)
+        ..strokeWidth = 1.1;
+      canvas.drawLine(const Offset(36, 0), Offset(36, size.height), marginLine);
       canvas.drawLine(
         Offset(size.width - 36, 0),
         Offset(size.width - 36, size.height),
         marginLine,
       );
+
+      // Tilted lime badge in right margin mid-page.
+      canvas.save();
+      canvas.translate(size.width - 44, size.height * 0.46);
+      canvas.rotate(0.22);
+      final stampRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: 22, height: 22),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        stampRect.shift(const Offset(2.5, 2.5)),
+        Paint()..color = AppColors.ink.withValues(alpha: 0.35),
+      );
+      canvas.drawRRect(
+        stampRect,
+        Paint()..color = AppColors.lime.withValues(alpha: 0.9),
+      );
+      canvas.drawRRect(
+        stampRect,
+        Paint()
+          ..color = AppColors.ink.withValues(alpha: 0.6)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+      canvas.restore();
+
+      // Coral diamond in left margin upper-mid.
+      canvas.save();
+      canvas.translate(46, size.height * 0.32);
+      canvas.rotate(0.785);
+      final diamond = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: 16, height: 16),
+        const Radius.circular(2.5),
+      );
+      canvas.drawRRect(
+        diamond,
+        Paint()..color = AppColors.ochre.withValues(alpha: 0.7),
+      );
+      canvas.drawRRect(
+        diamond,
+        Paint()
+          ..color = AppColors.ink.withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+      canvas.restore();
     }
   }
 
-  void _drawFourPointStar(
-      Canvas canvas, Offset center, double r, Paint paint) {
+  void _drawOutlinedStar(
+    Canvas canvas,
+    Offset center,
+    double r,
+    Color fill, {
+    double alpha = 1.0,
+  }) {
     final inner = r * 0.30;
     final path = Path()
       ..moveTo(center.dx, center.dy - r)
@@ -2159,7 +2264,14 @@ class _EditorialCanvasPainter extends CustomPainter {
       ..lineTo(center.dx - r, center.dy)
       ..lineTo(center.dx - inner, center.dy - inner)
       ..close();
-    canvas.drawPath(path, paint);
+    canvas.drawPath(path, Paint()..color = fill.withValues(alpha: alpha));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.ink.withValues(alpha: 0.35 * alpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0,
+    );
   }
 
   @override
