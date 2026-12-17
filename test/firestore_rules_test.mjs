@@ -433,8 +433,8 @@ await expectStatus(
 );
 
 const sessionId = `${requestId}__python`;
-const startAt = new Date(Date.now() + 2_000);
-const endAt = new Date(Date.now() + 4_000);
+const startAt = new Date(Date.now() + 60_000);
+const endAt = new Date(Date.now() + 120_000);
 const sessionFields = {
   id: stringValue(sessionId),
   request_id: stringValue(requestId),
