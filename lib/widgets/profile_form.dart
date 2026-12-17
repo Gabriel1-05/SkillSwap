@@ -29,6 +29,7 @@ class _ProfileFormState extends State<ProfileForm> {
   late final TextEditingController _nameController;
   late final TextEditingController _universityController;
   late final TextEditingController _majorController;
+  late final TextEditingController _yearController;
   late final Set<String> _teachSkillIds;
   late final Set<String> _learnSkillIds;
   late final Set<String> _availability;
@@ -41,6 +42,9 @@ class _ProfileFormState extends State<ProfileForm> {
     _universityController =
         TextEditingController(text: widget.initialProfile.university);
     _majorController = TextEditingController(text: widget.initialProfile.major);
+    _yearController = TextEditingController(
+      text: widget.initialProfile.year?.toString() ?? '',
+    );
     _teachSkillIds =
         Set<String>.of(widget.initialProfile.teachSkillIds ?? const <String>[]);
     _learnSkillIds =
@@ -55,20 +59,43 @@ class _ProfileFormState extends State<ProfileForm> {
     _nameController.dispose();
     _universityController.dispose();
     _majorController.dispose();
+    _yearController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_teachSkillIds.isEmpty ||
+        _learnSkillIds.isEmpty ||
+        _availability.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+          'Pilih minimal satu skill ajar, satu skill belajar, dan satu waktu tersedia.',
+        ),
+      ));
+      return;
+    }
+    if (_teachSkillIds.intersection(_learnSkillIds).isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+          'Skill yang sama tidak boleh diajarkan dan dipelajari sekaligus.',
+        ),
+      ));
+      return;
+    }
     await widget.onSave(
       ProfileDetails(
         name: _nameController.text,
         university: _universityController.text,
         major: _majorController.text,
+        year: int.parse(_yearController.text.trim()),
         teachSkillIds: _teachSkillIds.toList(growable: false),
         learnSkillIds: _learnSkillIds.toList(growable: false),
         availability: _availability.toList(growable: false),
         learningMode: _learningMode,
+        rating: widget.initialProfile.rating,
+        ratingCount: widget.initialProfile.ratingCount,
+        totalSessions: widget.initialProfile.totalSessions,
       ),
     );
   }
@@ -77,6 +104,7 @@ class _ProfileFormState extends State<ProfileForm> {
     String title,
     Map<String, String> options,
     Set<String> selected,
+    Set<String> conflicting,
   ) =>
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,6 +116,7 @@ class _ProfileFormState extends State<ProfileForm> {
             runSpacing: 4,
             children: options.entries.map((entry) {
               final isSelected = selected.contains(entry.key);
+              final hasConflict = conflicting.contains(entry.key);
               return FilterChip(
                 label: Text(entry.value),
                 selected: isSelected,
@@ -95,6 +124,16 @@ class _ProfileFormState extends State<ProfileForm> {
                     ? null
                     : (value) => setState(() {
                           if (value) {
+                            if (hasConflict) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Skill ini sudah dipilih di daftar yang lain.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
                             if (selected.length < 10) selected.add(entry.key);
                           } else {
                             selected.remove(entry.key);
@@ -161,15 +200,28 @@ class _ProfileFormState extends State<ProfileForm> {
               ),
               validator: validateMajor,
             ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _yearController,
+              enabled: !widget.isSaving,
+              keyboardType: TextInputType.number,
+              maxLength: 4,
+              decoration: const InputDecoration(
+                labelText: 'Tahun angkatan',
+                hintText: 'Contoh: 2024',
+                border: OutlineInputBorder(),
+              ),
+              validator: validateYear,
+            ),
             const SizedBox(height: 18),
             _choiceGroup('Skill yang bisa diajarkan', supportedSkillLabels,
-                _teachSkillIds),
+                _teachSkillIds, _learnSkillIds),
             const SizedBox(height: 14),
             _choiceGroup('Skill yang ingin dipelajari', supportedSkillLabels,
-                _learnSkillIds),
+                _learnSkillIds, _teachSkillIds),
             const SizedBox(height: 14),
             _choiceGroup('Waktu yang tersedia', supportedAvailabilityLabels,
-                _availability),
+                _availability, const <String>{}),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               initialValue: _learningMode,

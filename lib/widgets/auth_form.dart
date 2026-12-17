@@ -40,7 +40,7 @@ class AuthForm extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(10),
@@ -59,16 +59,24 @@ class AuthForm extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        width: 44,
-                        height: 44,
+                        width: 42,
+                        height: 42,
                         decoration: BoxDecoration(
-                          color: AppColors.pine,
-                          borderRadius: BorderRadius.circular(12),
+                          color: AppColors.lime,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.ink, width: 1.4),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: AppColors.ochre,
+                              offset: Offset(2.5, 2.5),
+                              blurRadius: 0,
+                            ),
+                          ],
                         ),
                         child: const Icon(
                           Icons.swap_horiz_rounded,
-                          color: Color(0xFFFFD58A),
-                          size: 24,
+                          color: AppColors.ink,
+                          size: 22,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -79,36 +87,67 @@ class AuthForm extends StatelessWidget {
                             Text(
                               'SKILLSWAP',
                               style: TextStyle(
-                                color: AppColors.pine,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.2,
+                                color: AppColors.ink,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.3,
                               ),
                             ),
                             Text(
                               'Peer Learning Kampus',
                               style: TextStyle(
                                 color: AppColors.inkMuted,
-                                fontSize: 12,
+                                fontSize: 11.5,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.ochreSoft,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: AppColors.ochre, width: 1),
+                        ),
+                        child: const Text(
+                          'SWAP',
+                          style: TextStyle(
+                            color: AppColors.ochreInk,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   Text(
                     isRegister ? 'Buat akun baru' : 'Selamat datang kembali',
-                    style: Theme.of(context).textTheme.headlineMedium,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          color: AppColors.ink,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     isRegister
                         ? 'Mulai temukan teman belajar yang cocok.'
                         : 'Masuk untuk melanjutkan perjalanan belajar.',
+                    style: const TextStyle(
+                      color: AppColors.inkMuted,
+                      fontSize: 13,
+                    ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
+                  Container(
+                    height: 1.2,
+                    color: AppColors.ink.withValues(alpha: 0.14),
+                  ),
+                  const SizedBox(height: 16),
                   if (isRegister) ...[
                     _buildNameField(),
                     const SizedBox(height: 14),
@@ -160,27 +199,42 @@ class AuthForm extends StatelessWidget {
                         Expanded(child: Divider()),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: isLoading ? null : onGoogleSignIn,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: AppColors.ink,
+                        side:
+                            const BorderSide(color: AppColors.ink, width: 1.3),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
                       icon: const Icon(Icons.g_mobiledata_rounded, size: 26),
                       label: const Text('Masuk dengan Google'),
                     ),
                   ],
                   const SizedBox(height: 10),
-                  TextButton(
-                    onPressed: isLoading ? null : onToggleMode,
-                    child: Text(
-                      isRegister
-                          ? 'Sudah punya akun? Masuk'
-                          : 'Belum punya akun? Daftar',
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: isLoading ? null : onToggleMode,
+                        child: Text(
+                          isRegister
+                              ? 'Sudah punya akun? Masuk'
+                              : 'Belum punya akun? Daftar',
+                        ),
+                      ),
+                      if (!isRegister)
+                        TextButton(
+                          onPressed: isLoading ? null : onResetPassword,
+                          child: const Text('Lupa kata sandi?'),
+                        ),
+                    ],
                   ),
-                  if (!isRegister)
-                    TextButton(
-                      onPressed: isLoading ? null : onResetPassword,
-                      child: const Text('Lupa kata sandi?'),
-                    ),
                   if (isLoading)
                     Semantics(
                       liveRegion: true,
@@ -201,13 +255,36 @@ class AuthForm extends StatelessWidget {
         ),
       );
 
+  InputDecoration _fieldDecoration({
+    required String label,
+    required IconData icon,
+  }) =>
+      InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 19, color: AppColors.inkMuted),
+        filled: true,
+        fillColor: AppColors.canvas,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.ink, width: 1.3),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.ink, width: 1.3),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: const BorderSide(color: AppColors.indigo, width: 1.8),
+        ),
+      );
+
   Widget _buildNameField() => TextFormField(
         controller: nameController,
         textInputAction: TextInputAction.next,
         autofillHints: const [AutofillHints.name],
-        decoration: const InputDecoration(
-          labelText: 'Nama lengkap',
-          border: OutlineInputBorder(),
+        decoration: _fieldDecoration(
+          label: 'Nama lengkap',
+          icon: Icons.person_outline_rounded,
         ),
         validator: validateName,
       );
@@ -217,9 +294,9 @@ class AuthForm extends StatelessWidget {
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
         autofillHints: const [AutofillHints.email],
-        decoration: const InputDecoration(
-          labelText: 'Email',
-          border: OutlineInputBorder(),
+        decoration: _fieldDecoration(
+          label: 'Email',
+          icon: Icons.mail_outline_rounded,
         ),
         validator: validateEmail,
       );
@@ -232,15 +309,28 @@ class AuthForm extends StatelessWidget {
           isRegister ? AutofillHints.newPassword : AutofillHints.password,
         ],
         onFieldSubmitted: isLoading ? null : (_) => onSubmit(),
-        decoration: const InputDecoration(
-          labelText: 'Kata sandi',
-          border: OutlineInputBorder(),
+        decoration: _fieldDecoration(
+          label: 'Kata sandi',
+          icon: Icons.lock_outline_rounded,
         ),
         validator: validatePassword,
       );
 
   Widget _buildSubmitButton() => FilledButton(
         onPressed: isLoading ? null : onSubmit,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(46),
+          backgroundColor: AppColors.lime,
+          foregroundColor: AppColors.ink,
+          side: const BorderSide(color: AppColors.ink, width: 1.4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         child: isLoading
             ? Row(
                 mainAxisSize: MainAxisSize.min,

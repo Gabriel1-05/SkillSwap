@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../models/match_result.dart';
+import '../models/learning_models.dart';
 import '../models/profile_details.dart';
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
@@ -15,12 +17,14 @@ import 'local_data_screen.dart';
 import 'request_screen.dart';
 import 'profile_edit_screen.dart';
 import 'sent_requests_screen.dart';
+import 'chat_screen.dart';
 import '../providers/discover_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/booking_provider.dart';
 import '../providers/local_data_provider.dart';
 import '../providers/profile_photo_provider.dart';
 import '../providers/profile_provider.dart';
+import '../providers/review_provider.dart';
 import '../providers/sent_request_provider.dart';
 
 class AppShell extends StatefulWidget {
@@ -303,15 +307,27 @@ class _HomePage extends StatelessWidget {
     final teachCount = teachSkills.length;
     final learnCount = learnSkills.length;
     final topPercent = isGuest ? null : featured?.displayPercent;
-    final localData = context.watch<LocalDataProvider?>();
     final bookingProvider = context.watch<BookingProvider?>();
-    final nearestBooking = isGuest
+    final nearestSession = isGuest
         ? null
-        : _pickNearestBooking(localData?.bookings ?? const []);
+        : _pickNearestSession(bookingProvider?.sessions ?? const []);
+    final nearestBooking = nearestSession == null
+        ? null
+        : SessionBookingDraft(
+            requestId: nearestSession.requestId,
+            skillId: nearestSession.skillId,
+            teacherId: nearestSession.teacherId,
+            learnerId: nearestSession.learnerId,
+            date: DateUtils.dateOnly(nearestSession.startAt),
+            startTime: nearestSession.startAt,
+            endTime: nearestSession.endAt,
+            mode: nearestSession.mode,
+            meetingLink: nearestSession.meetingLink,
+          );
     final nearestPartner = nearestBooking == null
         ? null
         : bookingProvider?.acceptedSkillSwaps
-            .where((swap) => swap.id == nearestBooking.requestId)
+            .where((swap) => swap.requestId == nearestBooking.requestId)
             .firstOrNull
             ?.partnerName;
 
@@ -427,8 +443,7 @@ class _HomePage extends StatelessWidget {
               onTap: () {
                 if (isGuest) {
                   Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => const AuthScreen()),
+                    MaterialPageRoute<void>(builder: (_) => const AuthScreen()),
                   );
                 } else {
                   Navigator.of(context).push(
@@ -570,14 +585,53 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-class _DiscoverPage extends StatelessWidget {
+class _DiscoverPage extends StatefulWidget {
   const _DiscoverPage();
+
+  @override
+  State<_DiscoverPage> createState() => _DiscoverPageState();
+}
+
+class _DiscoverPageState extends State<_DiscoverPage> {
+  final _searchController = TextEditingController();
+  String _selectedCategory = 'Semua kategori';
+
+  static const _categories = <String, Set<String>?>{
+    'Semua kategori': null,
+    'Programming': {'python', 'html-css', 'data-science'},
+    'Design': {'ui-ux', 'photoshop'},
+    'Business': {'entrepreneurship'},
+    'Academic': {'data-science', 'academic-writing'},
+    'Language': {'english'},
+    'Creative': {'music-production', 'photoshop'},
+    'Marketing': {'digital-marketing'},
+    'Productivity': {'public-speaking', 'time-management'},
+  };
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<DiscoverProvider>();
     final isGuest = context.watch<AuthProvider>().user == null;
     final firstLearnSkill = provider.currentUser.learnSkillIds.firstOrNull;
+    final query = _searchController.text.trim().toLowerCase();
+    final categorySkills = _categories[_selectedCategory];
+    final filteredMatches = provider.matches.where((match) {
+      final user = match.user;
+      final hasCategory = categorySkills == null ||
+          user.teachSkillIds.any(categorySkills.contains);
+      final hasQuery = query.isEmpty ||
+          user.name.toLowerCase().contains(query) ||
+          user.teachSkillIds.any((skill) =>
+              skill.toLowerCase().contains(query) ||
+              _prettySkill(skill).toLowerCase().contains(query));
+      return hasCategory && hasQuery;
+    }).toList(growable: false);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
@@ -668,6 +722,14 @@ class _DiscoverPage extends StatelessWidget {
             },
           ),
           const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ChatsScreen()),
+            ),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Buka chat'),
+          ),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
@@ -700,6 +762,44 @@ class _DiscoverPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Cari nama atau skill yang diajarkan',
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Hapus pencarian',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close),
+                    ),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _selectedCategory,
+            decoration: const InputDecoration(
+              labelText: 'Kategori skill',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.filter_list),
+            ),
+            items: _categories.keys
+                .map((category) => DropdownMenuItem(
+                      value: category,
+                      child: Text(category),
+                    ))
+                .toList(growable: false),
+            onChanged: (value) => setState(() {
+              _selectedCategory = value ?? 'Semua kategori';
+            }),
+          ),
+          const SizedBox(height: 18),
           if (provider.state == ViewState.loading)
             const Center(
                 child: Padding(
@@ -714,8 +814,14 @@ class _DiscoverPage extends StatelessWidget {
               message: provider.errorMessage ?? 'Rekomendasi gagal dimuat.',
               onRetry: () => unawaited(provider.retry()),
             )
+          else if (filteredMatches.isEmpty)
+            _EmptyRecommendations(
+              message: provider.matches.isEmpty
+                  ? provider.emptyMessage ?? 'Belum ada teman yang cocok.'
+                  : 'Tidak ada hasil untuk pencarian dan kategori ini.',
+            )
           else
-            ...provider.matches.map((match) => Padding(
+            ...filteredMatches.map((match) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _MatchCard(
                     match: match,
@@ -1016,6 +1122,10 @@ class _ProfilePageState extends State<_ProfilePage> {
         provider?.clear();
       } else if (provider != null) {
         unawaited(provider.loadCurrentProfile(uid));
+        unawaited(
+          context.read<ReviewProvider?>()?.loadReceived(uid) ??
+              Future<void>.value(),
+        );
       }
     });
   }
@@ -1026,6 +1136,9 @@ class _ProfilePageState extends State<_ProfilePage> {
     final auth = context.watch<AuthProvider>();
     final profileProvider = context.watch<ProfileProvider?>();
     final profilePhoto = context.watch<ProfilePhotoProvider>();
+    final reviewProvider = context.watch<ReviewProvider?>();
+    final receivedReviews =
+        reviewProvider?.receivedReviews ?? const <ReviewRecord>[];
     final profile = auth.user == null
         ? null
         : profileProvider?.profileForUser(auth.user!.uid);
@@ -1133,6 +1246,18 @@ class _ProfilePageState extends State<_ProfilePage> {
                   ),
                 ),
               ),
+              if (!isGuest) ...[
+                const SizedBox(height: 8),
+                Text(
+                  profile == null || profile.ratingCount == 0
+                      ? 'Belum ada rating'
+                      : '★ ${profile.rating.toStringAsFixed(1)} · ${profile.ratingCount} review',
+                  style: const TextStyle(
+                    color: AppColors.ochreInk,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1213,6 +1338,13 @@ class _ProfilePageState extends State<_ProfilePage> {
             child: Column(
               children: [
                 ListTile(
+                    leading: const Icon(Icons.school_outlined),
+                    title: const Text('Tahun angkatan',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle:
+                        Text(profile?.year?.toString() ?? 'Belum diatur')),
+                const Divider(),
+                ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
@@ -1253,6 +1385,33 @@ class _ProfilePageState extends State<_ProfilePage> {
               ],
             ),
           ),
+          const SizedBox(height: 18),
+          const _SectionHeading(title: 'Ulasan diterima'),
+          const SizedBox(height: 8),
+          if (reviewProvider?.state == ViewState.loading &&
+              receivedReviews.isEmpty)
+            const LinearProgressIndicator()
+          else if (reviewProvider?.state == ViewState.error)
+            Text(reviewProvider?.errorMessage ?? 'Ulasan gagal dimuat.')
+          else if (receivedReviews.isEmpty)
+            const Text('Belum ada ulasan untuk ditampilkan.')
+          else
+            ...receivedReviews.map((review) => Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.star, color: AppColors.ochre),
+                    title: Text('${review.rating} dari 5'),
+                    subtitle: Text(
+                      review.comment.isEmpty
+                          ? 'Tanpa komentar'
+                          : review.comment,
+                    ),
+                    trailing: Text(
+                      DateFormat('d MMM yyyy', 'id_ID')
+                          .format(review.createdAt.toLocal()),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                )),
           const SizedBox(height: 16),
           Semantics(
             liveRegion: true,
@@ -1455,14 +1614,15 @@ class _SectionHeading extends StatelessWidget {
       );
 }
 
-SessionBookingDraft? _pickNearestBooking(List<SessionBookingDraft> bookings) {
-  if (bookings.isEmpty) return null;
+LearningSession? _pickNearestSession(List<LearningSession> sessions) {
   final now = DateTime.now();
-  final upcoming = bookings.where((b) => !b.endTime.isBefore(now)).toList()
-    ..sort((a, b) => a.startTime.compareTo(b.startTime));
-  if (upcoming.isNotEmpty) return upcoming.first;
-  final sorted = [...bookings]..sort((a, b) => b.startTime.compareTo(a.startTime));
-  return sorted.first;
+  final upcoming = sessions
+      .where((session) =>
+          (session.status == 'upcoming' || session.status == 'ongoing') &&
+          !session.endAt.isBefore(now))
+      .toList()
+    ..sort((a, b) => a.startAt.compareTo(b.startAt));
+  return upcoming.firstOrNull;
 }
 
 class _NearestSessionCard extends StatelessWidget {
@@ -2036,18 +2196,21 @@ class _HeroGridPainter extends CustomPainter {
       Offset(18, size.height - 16),
     ];
     for (var i = 0; i < dots.length; i++) {
-      canvas.drawCircle(dots[i], i.isEven ? 1.7 : 1.1, i % 3 == 0 ? whiteDot : dimDot);
+      canvas.drawCircle(
+          dots[i], i.isEven ? 1.7 : 1.1, i % 3 == 0 ? whiteDot : dimDot);
     }
 
     _drawFourPointStar(canvas, Offset(size.width * 0.34, 22), 5.5, limeStar);
-    _drawFourPointStar(canvas, Offset(size.width * 0.51, size.height * 0.32), 4.5, whiteStar);
-    _drawFourPointStar(canvas, Offset(size.width * 0.60, size.height - 32), 5.0, coralStar);
-    _drawFourPointStar(canvas, Offset(size.width * 0.78, size.height - 18), 4.0, limeStar);
+    _drawFourPointStar(
+        canvas, Offset(size.width * 0.51, size.height * 0.32), 4.5, whiteStar);
+    _drawFourPointStar(
+        canvas, Offset(size.width * 0.60, size.height - 32), 5.0, coralStar);
+    _drawFourPointStar(
+        canvas, Offset(size.width * 0.78, size.height - 18), 4.0, limeStar);
     _drawFourPointStar(canvas, Offset(size.width - 28, 34), 4.5, whiteStar);
   }
 
-  void _drawFourPointStar(
-      Canvas canvas, Offset center, double r, Paint paint) {
+  void _drawFourPointStar(Canvas canvas, Offset center, double r, Paint paint) {
     final inner = r * 0.28;
     final path = Path()
       ..moveTo(center.dx, center.dy - r)
@@ -2292,7 +2455,8 @@ class _AstronautSwapPainter extends CustomPainter {
         center: Offset(center.dx - radius * 0.45, center.dy - radius * 0.2),
         radius: radius * 0.85,
       ));
-    final crescent = Path.combine(PathOperation.difference, outerCircle, cutout);
+    final crescent =
+        Path.combine(PathOperation.difference, outerCircle, cutout);
     canvas.drawPath(crescent, fill);
     canvas.drawPath(crescent, outline);
   }

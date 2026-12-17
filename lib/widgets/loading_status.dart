@@ -96,7 +96,8 @@ class _SpaceTwinklePainter extends CustomPainter {
 
   final Animation<double> animation;
 
-  static const _stars = <({double x, double y, double r, double phase, int colorIndex})>[
+  static const _stars =
+      <({double x, double y, double r, double phase, int colorIndex})>[
     (x: 0.12, y: 0.22, r: 3.8, phase: 0.0, colorIndex: 1),
     (x: 0.24, y: 0.78, r: 2.0, phase: 1.1, colorIndex: 0),
     (x: 0.36, y: 0.18, r: 1.6, phase: 2.3, colorIndex: 0),

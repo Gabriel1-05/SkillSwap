@@ -94,7 +94,23 @@ class FirestoreProfileDataSource
     Map<String, dynamic> profile,
   ) async {
     try {
-      await _firestore.collection('public_profiles').doc(uid).set(profile);
+      final ref = _firestore.collection('public_profiles').doc(uid);
+      final existing = await ref.get();
+      if (existing.exists) {
+        final current = existing.data() ?? const <String, dynamic>{};
+        final fields = <String, dynamic>{...profile};
+        if (!current.containsKey('rating')) fields['rating'] = 0;
+        if (!current.containsKey('ratingCount')) fields['ratingCount'] = 0;
+        if (!current.containsKey('ratingSum')) fields['ratingSum'] = 0;
+        await ref.update(fields);
+      } else {
+        await ref.set({
+          ...profile,
+          'rating': 0,
+          'ratingCount': 0,
+          'ratingSum': 0,
+        });
+      }
     } on FirebaseException catch (error) {
       throw ProfileRepositoryException(_messageFor(error, writing: true));
     }
@@ -194,6 +210,7 @@ class FirestoreProfileRepository implements ProfileRepository {
       name: displayName.isNotEmpty ? displayName : emailName,
       university: '',
       major: '',
+      year: null,
       teachSkillIds: const [],
       learnSkillIds: const [],
       availability: const [],
@@ -212,6 +229,17 @@ class FirestoreProfileRepository implements ProfileRepository {
     }
     _validateSkillList(profile.teachSkillIds, 'Skill yang diajarkan');
     _validateSkillList(profile.learnSkillIds, 'Skill yang ingin dipelajari');
+    if (profile.year != null &&
+        (profile.year! < 2000 || profile.year! > DateTime.now().year)) {
+      throw const ProfileRepositoryException('Tahun angkatan tidak valid.');
+    }
+    final teach = profile.teachSkillIds ?? const <String>[];
+    final learn = profile.learnSkillIds ?? const <String>[];
+    if (teach.toSet().intersection(learn.toSet()).isNotEmpty) {
+      throw const ProfileRepositoryException(
+        'Satu skill tidak boleh dipilih untuk diajarkan dan dipelajari sekaligus.',
+      );
+    }
     final availability = profile.availability;
     if (availability != null &&
         (availability.length > supportedAvailabilityLabels.length ||

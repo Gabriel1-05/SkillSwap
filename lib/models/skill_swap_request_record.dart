@@ -23,7 +23,8 @@ class SkillSwapRequestRecord {
     String requiredString(String key) {
       final value = json[key];
       if (value is! String || value.trim().isEmpty) {
-        throw FormatException('Field "$key" harus berupa teks yang tidak kosong.');
+        throw FormatException(
+            'Field "$key" harus berupa teks yang tidak kosong.');
       }
       return value;
     }

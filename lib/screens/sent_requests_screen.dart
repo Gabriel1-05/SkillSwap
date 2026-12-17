@@ -84,7 +84,9 @@ class _SentRequestsScreenState extends State<SentRequestsScreen> {
               ),
               showSignIn: isGuest,
             ),
-          ViewState.empty || ViewState.idle || ViewState.loaded =>
+          ViewState.empty ||
+          ViewState.idle ||
+          ViewState.loaded =>
             provider.state == ViewState.idle
                 ? const LoadingStatus(
                     message: 'Memuat permintaan dari Firestore...',
@@ -265,11 +267,7 @@ class _StatusBadge extends StatelessWidget {
     final (label, bg, fg) = switch (status) {
       'accepted' => ('Diterima', AppColors.pineSoft, AppColors.pine),
       'declined' => ('Ditolak', const Color(0xFFFFE9E7), AppColors.danger),
-      'cancelled' => (
-          'Dibatalkan',
-          AppColors.surfaceMuted,
-          AppColors.inkMuted
-        ),
+      'cancelled' => ('Dibatalkan', AppColors.surfaceMuted, AppColors.inkMuted),
       _ => ('Menunggu', AppColors.ochreSoft, AppColors.ochreInk),
     };
     return Container(

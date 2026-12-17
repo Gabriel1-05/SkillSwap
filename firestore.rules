@@ -13,12 +13,40 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
 
+    function ratingUpdate(userId) {
+      let reviewId = request.resource.data.lastReviewId;
+      let reviewPath = /databases/$(database)/documents/reviews/$(reviewId);
+      return changedKeys().hasOnly([
+          'rating', 'ratingCount', 'ratingSum', 'lastReviewId'
+        ])
+        && existsAfter(reviewPath)
+        && getAfter(reviewPath).data.reviewed_user_id == userId
+        && getAfter(reviewPath).data.reviewer_id == request.auth.uid
+        && request.resource.data.ratingCount == resource.data.get('ratingCount', 0) + 1
+        && request.resource.data.ratingSum == resource.data.get('ratingSum', 0) + getAfter(reviewPath).data.rating
+        && request.resource.data.rating == request.resource.data.ratingSum / request.resource.data.ratingCount;
+    }
+
+    function sessionCountUpdate(userId) {
+      let sessionId = request.resource.data.lastSessionId;
+      let sessionPath = /databases/$(database)/documents/sessions/$(sessionId);
+      return changedKeys().hasOnly(['totalSessions', 'lastSessionId'])
+        && exists(sessionPath)
+        && existsAfter(sessionPath)
+        && get(sessionPath).data.status == 'ongoing'
+        && getAfter(sessionPath).data.status == 'completed'
+        && (getAfter(sessionPath).data.teacher_id == userId
+            || getAfter(sessionPath).data.learner_id == userId)
+        && request.resource.data.totalSessions == resource.data.get('totalSessions', 0) + 1;
+    }
+
     function validTeachSkills(values) {
       return values is list
         && values.size() <= 10
         && values.hasOnly([
           'ui-ux', 'html-css', 'python', 'data-science', 'photoshop',
-          'public-speaking', 'english', 'music-production'
+          'public-speaking', 'english', 'music-production', 'entrepreneurship',
+          'digital-marketing', 'time-management', 'academic-writing'
         ]);
     }
 
@@ -27,7 +55,8 @@ service cloud.firestore {
         && values.size() <= 10
         && values.hasOnly([
           'ui-ux', 'html-css', 'python', 'data-science', 'photoshop',
-          'public-speaking', 'english', 'music-production'
+          'public-speaking', 'english', 'music-production', 'entrepreneurship',
+          'digital-marketing', 'time-management', 'academic-writing'
         ]);
     }
 
@@ -41,6 +70,10 @@ service cloud.firestore {
         ]);
     }
 
+    function validYear(value) {
+      return value is int && value >= 2000 && value <= 2100;
+    }
+
     function validEditableProfile(data) {
       return data.name is string
         && data.name.size() >= 2
@@ -51,8 +84,10 @@ service cloud.firestore {
         && data.major is string
         && data.major.size() >= 2
         && data.major.size() <= 80
+        && validYear(data.year)
         && validTeachSkills(data.teachSkillIds)
         && validLearnSkills(data.learnSkillIds)
+        && !data.teachSkillIds.hasAny(data.learnSkillIds)
         && validAvailability(data.availability)
         && data.learningMode in ['online', 'offline', 'flexible'];
     }
@@ -62,13 +97,17 @@ service cloud.firestore {
       allow create: if owner(userId)
         && request.resource.data.keys().hasAll([
           'id', 'email', 'name', 'university', 'major',
+          'year',
           'teachSkillIds', 'learnSkillIds', 'availability',
-          'learningMode', 'rating', 'ratingCount'
+          'learningMode', 'rating', 'ratingCount', 'ratingSum',
+          'totalSessions'
         ])
         && request.resource.data.keys().hasOnly([
           'id', 'email', 'name', 'university', 'major',
+          'year',
           'teachSkillIds', 'learnSkillIds', 'availability',
-          'learningMode', 'rating', 'ratingCount'
+          'learningMode', 'rating', 'ratingCount', 'ratingSum',
+          'totalSessions'
         ])
         && request.resource.data.id == userId
         && request.resource.data.email is string
@@ -77,13 +116,18 @@ service cloud.firestore {
         && request.resource.data.rating is number
         && request.resource.data.rating == 0
         && request.resource.data.ratingCount is int
-        && request.resource.data.ratingCount == 0;
-      allow update: if owner(userId)
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.ratingSum is int
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.totalSessions is int
+        && request.resource.data.totalSessions == 0;
+      allow update: if (owner(userId)
         && changedKeys().hasOnly([
-          'name', 'university', 'major', 'teachSkillIds', 'learnSkillIds',
+          'name', 'university', 'major', 'year', 'teachSkillIds', 'learnSkillIds',
           'availability', 'learningMode'
         ])
-        && validEditableProfile(request.resource.data);
+        && validEditableProfile(request.resource.data))
+        || (signedIn() && (ratingUpdate(userId) || sessionCountUpdate(userId)));
       allow delete: if false;
     }
 
@@ -92,27 +136,31 @@ service cloud.firestore {
       allow create: if owner(userId)
         && request.resource.data.keys().hasAll([
           'id', 'name', 'university', 'major', 'teachSkillIds',
-          'learnSkillIds', 'availability', 'learningMode'
+          'year', 'learnSkillIds', 'availability', 'learningMode',
+          'rating', 'ratingCount', 'ratingSum'
         ])
         && request.resource.data.keys().hasOnly([
           'id', 'name', 'university', 'major', 'teachSkillIds',
-          'learnSkillIds', 'availability', 'learningMode'
+          'year', 'learnSkillIds', 'availability', 'learningMode',
+          'rating', 'ratingCount', 'ratingSum'
         ])
         && request.resource.data.id == userId
         && validEditableProfile(request.resource.data);
       allow update: if owner(userId)
         && request.resource.data.keys().hasAll([
           'id', 'name', 'university', 'major', 'teachSkillIds',
-          'learnSkillIds', 'availability', 'learningMode'
+          'year', 'learnSkillIds', 'availability', 'learningMode',
+          'rating', 'ratingCount', 'ratingSum'
         ])
         && request.resource.data.keys().hasOnly([
           'id', 'name', 'university', 'major', 'teachSkillIds',
-          'learnSkillIds', 'availability', 'learningMode'
+          'year', 'learnSkillIds', 'availability', 'learningMode',
+          'rating', 'ratingCount', 'ratingSum', 'lastReviewId'
         ])
-        && changedKeys().hasOnly([
-          'name', 'university', 'major', 'teachSkillIds', 'learnSkillIds',
+        && (changedKeys().hasOnly([
+          'name', 'university', 'major', 'year', 'teachSkillIds', 'learnSkillIds',
           'availability', 'learningMode'
-        ])
+        ]) || ratingUpdate(userId))
         && request.resource.data.id == userId
         && validEditableProfile(request.resource.data);
       allow delete: if false;
@@ -152,22 +200,23 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasAll([
           'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id',
-          'message', 'status', 'created_at'
+          'active_key', 'message', 'status', 'created_at'
         ])
         && request.resource.data.keys().hasOnly([
           'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id',
-          'message', 'status', 'created_at'
+          'active_key', 'message', 'status', 'created_at'
         ])
         && request.resource.data.sender_id == request.auth.uid
         && request.resource.data.receiver_id is string
         && request.resource.data.receiver_id.size() > 0
         && request.resource.data.receiver_id != request.auth.uid
-        && request.resource.data.teach_skill_id is string
-        && request.resource.data.teach_skill_id.size() > 0
-        && request.resource.data.teach_skill_id.size() <= 100
-        && request.resource.data.learn_skill_id is string
-        && request.resource.data.learn_skill_id.size() > 0
-        && request.resource.data.learn_skill_id.size() <= 100
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.sender_id))
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.receiver_id))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.sender_id)).data.teachSkillIds.hasAny([request.resource.data.teach_skill_id])
+        && get(/databases/$(database)/documents/users/$(request.resource.data.receiver_id)).data.teachSkillIds.hasAny([request.resource.data.learn_skill_id])
+        && request.resource.data.active_key == request.resource.data.sender_id + '|' + request.resource.data.receiver_id + '|' + request.resource.data.teach_skill_id + '|' + request.resource.data.learn_skill_id
+        && existsAfter(/databases/$(database)/documents/active_request_keys/$(request.resource.data.active_key))
+        && getAfter(/databases/$(database)/documents/active_request_keys/$(request.resource.data.active_key)).data.request_id == requestId
         && request.resource.data.status == 'pending'
         && request.resource.data.message is string
         && request.resource.data.message.size() > 0
@@ -179,20 +228,166 @@ service cloud.firestore {
         && ((resource.data.receiver_id == request.auth.uid
               && request.resource.data.status in ['accepted', 'declined'])
             || (resource.data.sender_id == request.auth.uid
-              && request.resource.data.status == 'cancelled'));
+              && request.resource.data.status == 'cancelled'))
+        && (request.resource.data.status == 'accepted'
+            || !resource.data.keys().hasAny(['active_key'])
+            || !existsAfter(/databases/$(database)/documents/active_request_keys/$(resource.data.active_key)));
       allow delete: if false;
     }
 
+    match /active_request_keys/{keyId} {
+      allow read: if false;
+      allow create: if signedIn()
+        && !exists(/databases/$(database)/documents/active_request_keys/$(keyId))
+        && request.resource.data.keys().hasAll([
+          'request_id', 'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'request_id', 'sender_id', 'receiver_id', 'teach_skill_id', 'learn_skill_id'
+        ])
+        && request.resource.data.sender_id == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id))
+        && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id)).data.active_key == keyId
+        && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id)).data.sender_id == request.resource.data.sender_id
+        && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id)).data.receiver_id == request.resource.data.receiver_id
+        && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id)).data.teach_skill_id == request.resource.data.teach_skill_id
+        && getAfter(/databases/$(database)/documents/requests/$(request.resource.data.request_id)).data.learn_skill_id == request.resource.data.learn_skill_id;
+      allow delete: if signedIn()
+        && existsAfter(/databases/$(database)/documents/requests/$(resource.data.request_id))
+        && ((resource.data.sender_id == request.auth.uid
+             && getAfter(/databases/$(database)/documents/requests/$(resource.data.request_id)).data.status == 'cancelled')
+            || (resource.data.receiver_id == request.auth.uid
+             && getAfter(/databases/$(database)/documents/requests/$(resource.data.request_id)).data.status == 'declined'));
+      allow update: if false;
+    }
+
     match /messages/{messageId} {
-      allow read, write: if false;
+      function conversationRequest(conversationId) {
+        return get(/databases/$(database)/documents/requests/$(conversationId)).data;
+      }
+
+      function isMember(conversationId) {
+        return signedIn()
+          && exists(/databases/$(database)/documents/requests/$(conversationId))
+          && conversationRequest(conversationId).status == 'accepted'
+          && (conversationRequest(conversationId).sender_id == request.auth.uid
+              || conversationRequest(conversationId).receiver_id == request.auth.uid);
+      }
+
+      allow read: if isMember(resource.data.conversation_id);
+      allow create: if isMember(request.resource.data.conversation_id)
+        && request.resource.data.keys().hasAll([
+          'conversation_id', 'sender_id', 'message', 'timestamp', 'read_status'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'conversation_id', 'sender_id', 'message', 'timestamp', 'read_status'
+        ])
+        && request.resource.data.sender_id == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 1000
+        && request.resource.data.read_status == false
+        && request.resource.data.timestamp == request.time;
+      allow update: if isMember(resource.data.conversation_id)
+        && resource.data.sender_id != request.auth.uid
+        && changedKeys().hasOnly(['read_status'])
+        && request.resource.data.read_status == true;
+      allow delete: if false;
     }
 
     match /sessions/{sessionId} {
-      allow read, write: if false;
+      function sessionRequest(requestId) {
+        return get(/databases/$(database)/documents/requests/$(requestId)).data;
+      }
+
+      function isSessionParticipant(data) {
+        return signedIn()
+          && (data.teacher_id == request.auth.uid || data.learner_id == request.auth.uid);
+      }
+
+      function validMeetingLink(data) {
+        return data.meeting_link is string
+          && (data.mode == 'offline'
+          || (data.mode == 'online'
+              && data.meeting_link is string
+              && data.meeting_link.matches('https?://.+')));
+      }
+
+      allow read: if isSessionParticipant(resource.data);
+      allow create: if isSessionParticipant(request.resource.data)
+        && request.resource.data.keys().hasAll([
+          'id', 'request_id', 'skill_id', 'teacher_id', 'learner_id',
+          'start_at', 'end_at', 'mode', 'meeting_link', 'status',
+          'created_by', 'created_at'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'request_id', 'skill_id', 'teacher_id', 'learner_id',
+          'start_at', 'end_at', 'mode', 'meeting_link', 'status',
+          'created_by', 'created_at'
+        ])
+        && request.resource.data.id == sessionId
+        && sessionId == request.resource.data.request_id + '__' + request.resource.data.skill_id
+        && exists(/databases/$(database)/documents/requests/$(request.resource.data.request_id))
+        && sessionRequest(request.resource.data.request_id).status == 'accepted'
+        && [sessionRequest(request.resource.data.request_id).teach_skill_id,
+            sessionRequest(request.resource.data.request_id).learn_skill_id]
+             .hasAny([request.resource.data.skill_id])
+        && ((request.resource.data.skill_id == sessionRequest(request.resource.data.request_id).teach_skill_id
+             && request.resource.data.teacher_id == sessionRequest(request.resource.data.request_id).sender_id
+             && request.resource.data.learner_id == sessionRequest(request.resource.data.request_id).receiver_id)
+            || (request.resource.data.skill_id == sessionRequest(request.resource.data.request_id).learn_skill_id
+             && request.resource.data.teacher_id == sessionRequest(request.resource.data.request_id).receiver_id
+             && request.resource.data.learner_id == sessionRequest(request.resource.data.request_id).sender_id))
+        && request.resource.data.start_at is timestamp
+        && request.resource.data.start_at > request.time
+        && request.resource.data.end_at is timestamp
+        && request.resource.data.end_at > request.resource.data.start_at
+        && request.resource.data.mode in ['online', 'offline']
+        && validMeetingLink(request.resource.data)
+        && request.resource.data.status == 'upcoming'
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.created_at == request.time;
+      allow update: if isSessionParticipant(resource.data)
+        && changedKeys().hasOnly(['status'])
+        && ((resource.data.status == 'upcoming'
+             && request.resource.data.status in ['ongoing', 'cancelled'])
+            || (resource.data.status == 'ongoing'
+             && request.resource.data.status in ['completed', 'cancelled']))
+        && (request.resource.data.status != 'completed'
+            || (request.time >= resource.data.end_at
+                && getAfter(/databases/$(database)/documents/users/$(resource.data.teacher_id)).data.totalSessions
+                   == get(/databases/$(database)/documents/users/$(resource.data.teacher_id)).data.get('totalSessions', 0) + 1
+                && getAfter(/databases/$(database)/documents/users/$(resource.data.learner_id)).data.totalSessions
+                   == get(/databases/$(database)/documents/users/$(resource.data.learner_id)).data.get('totalSessions', 0) + 1));
+      allow delete: if false;
     }
 
     match /reviews/{reviewId} {
-      allow read, write: if false;
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'session_id', 'reviewer_id', 'reviewed_user_id', 'rating',
+          'comment', 'created_at'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'session_id', 'reviewer_id', 'reviewed_user_id', 'rating',
+          'comment', 'created_at'
+        ])
+        && request.resource.data.reviewer_id == request.auth.uid
+        && request.resource.data.reviewed_user_id != request.auth.uid
+        && reviewId == request.resource.data.session_id + '__' + request.auth.uid
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 300
+        && exists(/databases/$(database)/documents/sessions/$(request.resource.data.session_id))
+        && get(/databases/$(database)/documents/sessions/$(request.resource.data.session_id)).data.status == 'completed'
+        && [get(/databases/$(database)/documents/sessions/$(request.resource.data.session_id)).data.teacher_id,
+            get(/databases/$(database)/documents/sessions/$(request.resource.data.session_id)).data.learner_id]
+             .hasAll([request.resource.data.reviewer_id, request.resource.data.reviewed_user_id])
+        && request.resource.data.created_at == request.time;
+      allow update, delete: if false;
     }
   }
 }

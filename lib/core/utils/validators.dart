@@ -33,6 +33,15 @@ String? validateMajor(String? value) => _validateRequiredText(
       maximumLength: 80,
     );
 
+String? validateYear(String? value, {int? currentYear}) {
+  final year = int.tryParse(value?.trim() ?? '');
+  final latestYear = currentYear ?? DateTime.now().year;
+  if (year == null || year < 2000 || year > latestYear) {
+    return 'Tahun angkatan tidak valid.';
+  }
+  return null;
+}
+
 String? _validateRequiredText(
   String? value, {
   required String label,

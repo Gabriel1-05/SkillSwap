@@ -52,6 +52,9 @@ class AuthService {
           );
         }
       }
+      // Firebase signs a newly created account in automatically. Registration
+      // should only create the account; require a separate login afterward.
+      await _auth.signOut();
       return credential;
     } on FirebaseAuthException catch (error, stackTrace) {
       AppLogger.warning(
@@ -154,9 +157,9 @@ class AuthService {
       case 'invalid-credential':
       case 'user-not-found':
       case 'wrong-password':
-        return 'Email atau kata sandi salah.';
+        return 'Email atau kata sandi tidak cocok. Jika akun memakai Google, pilih Masuk dengan Google.';
       case 'email-already-in-use':
-        return 'Email sudah terdaftar, silakan login.';
+        return 'Email sudah terdaftar. Jika akun dibuat dengan Google, pilih Masuk dengan Google.';
       case 'weak-password':
         return 'Kata sandi terlalu lemah, minimal 8 karakter.';
       case 'invalid-email':

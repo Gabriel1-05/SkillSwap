@@ -5,14 +5,14 @@ class MatchingService {
   const MatchingService();
 
   MatchResult buildMatch(UserModel currentUser, UserModel candidate) {
-    final skillMatch = currentUser.learnSkillIds
-            .any(candidate.teachSkillIds.contains)
-        ? 100.0
-        : 0.0;
-    final reverseMatch = candidate.learnSkillIds
-            .any(currentUser.teachSkillIds.contains)
-        ? 100.0
-        : 0.0;
+    final skillMatch =
+        currentUser.learnSkillIds.any(candidate.teachSkillIds.contains)
+            ? 100.0
+            : 0.0;
+    final reverseMatch =
+        candidate.learnSkillIds.any(currentUser.teachSkillIds.contains)
+            ? 100.0
+            : 0.0;
     final scheduleMatch = _scheduleMatch(
       currentUser.availability,
       candidate.availability,
@@ -58,7 +58,8 @@ class MatchingService {
 
   double _scheduleMatch(List<String> first, List<String> second) {
     if (first.isEmpty || second.isEmpty) return 0;
-    final denominator = first.length < second.length ? first.length : second.length;
+    final denominator =
+        first.length < second.length ? first.length : second.length;
     final overlap = first.toSet().intersection(second.toSet()).length;
     return overlap * 100 / denominator;
   }
