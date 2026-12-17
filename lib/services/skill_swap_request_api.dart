@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/profile_details.dart';
 import '../models/skill_swap_request_record.dart';
 import '../models/workflow_models.dart';
 
@@ -102,7 +103,23 @@ class FirestoreSkillSwapRequestDataSource
   @override
   Future<void> createRequest(Map<String, dynamic> request) async {
     try {
-      await _firestore.collection('requests').add(request);
+      final requestRef = _firestore.collection('requests').doc();
+      final activeKey = request['active_key'] as String?;
+      if (activeKey == null || activeKey.isEmpty) {
+        throw const FormatException('Kunci request aktif tidak valid.');
+      }
+      final keyRef =
+          _firestore.collection('active_request_keys').doc(activeKey);
+      final batch = _firestore.batch();
+      batch.set(requestRef, request);
+      batch.set(keyRef, {
+        'request_id': requestRef.id,
+        'sender_id': request['sender_id'],
+        'receiver_id': request['receiver_id'],
+        'teach_skill_id': request['teach_skill_id'],
+        'learn_skill_id': request['learn_skill_id'],
+      });
+      await batch.commit();
     } on FirebaseException catch (error) {
       throw SkillSwapRequestApiException(_messageFor(error));
     }
@@ -111,10 +128,23 @@ class FirestoreSkillSwapRequestDataSource
   @override
   Future<void> updateRequestStatus(String requestId, String status) async {
     try {
-      await _firestore
-          .collection('requests')
-          .doc(requestId)
-          .update({'status': status});
+      final requestRef = _firestore.collection('requests').doc(requestId);
+      await _firestore.runTransaction((transaction) async {
+        final snapshot = await transaction.get(requestRef);
+        final data = snapshot.data();
+        if (data == null) {
+          throw const FormatException('Request tidak ditemukan.');
+        }
+        final activeKey = data['active_key'];
+        if ((status == 'declined' || status == 'cancelled') &&
+            activeKey is String &&
+            activeKey.isNotEmpty) {
+          transaction.delete(
+            _firestore.collection('active_request_keys').doc(activeKey),
+          );
+        }
+        transaction.update(requestRef, {'status': status});
+      });
     } on FirebaseException catch (error) {
       throw SkillSwapRequestApiException(_messageFor(error));
     }
@@ -253,8 +283,8 @@ class SkillSwapRequestApi {
     }
     if (request.receiverId.trim().isEmpty ||
         request.receiverId == senderId ||
-        request.teachSkill.trim().isEmpty ||
-        request.learnSkill.trim().isEmpty ||
+        !supportedSkillLabels.containsKey(request.teachSkill) ||
+        !supportedSkillLabels.containsKey(request.learnSkill) ||
         request.message.trim().isEmpty ||
         request.message.trim().length > 300) {
       throw const FormatException('Data request tidak valid.');
@@ -265,6 +295,12 @@ class SkillSwapRequestApi {
         'receiver_id': request.receiverId,
         'teach_skill_id': request.teachSkill,
         'learn_skill_id': request.learnSkill,
+        'active_key': activeKeyFor(
+          senderId: senderId,
+          receiverId: request.receiverId,
+          teachSkillId: request.teachSkill,
+          learnSkillId: request.learnSkill,
+        ),
         'message': request.message.trim(),
         'status': 'pending',
         'created_at': FieldValue.serverTimestamp(),
@@ -277,4 +313,12 @@ class SkillSwapRequestApi {
       );
     }
   }
+
+  static String activeKeyFor({
+    required String senderId,
+    required String receiverId,
+    required String teachSkillId,
+    required String learnSkillId,
+  }) =>
+      '$senderId|$receiverId|$teachSkillId|$learnSkillId';
 }

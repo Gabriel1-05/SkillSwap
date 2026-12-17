@@ -82,8 +82,8 @@ class UserModel {
       learnSkillIds: requiredStringList('learnSkillIds'),
       availability: requiredStringList('availability'),
       learningMode: learningMode,
-      rating: 0,
-      ratingCount: 0,
+      rating: (data['rating'] as num?)?.toDouble() ?? 0,
+      ratingCount: (data['ratingCount'] as num?)?.toInt() ?? 0,
     );
   }
 

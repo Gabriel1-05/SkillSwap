@@ -30,13 +30,15 @@ import 'models/profile_details.dart';
 import 'models/workflow_models.dart';
 import 'providers/booking_provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/chat_provider.dart';
 import 'providers/discover_provider.dart';
 import 'providers/local_data_provider.dart';
 import 'providers/profile_photo_provider.dart';
 import 'providers/profile_provider.dart';
+import 'providers/review_provider.dart';
 import 'providers/request_provider.dart';
 import 'providers/sent_request_provider.dart';
-import 'screens/app_shell.dart';
+import 'screens/authenticated_gate.dart';
 import 'screens/auth_screen.dart';
 import 'services/local_skill_swap_repository.dart';
 import 'services/local_storage_service.dart';
@@ -44,6 +46,9 @@ import 'services/profile_photo_service.dart';
 import 'services/profile_repository.dart';
 import 'services/discovery_repository.dart';
 import 'services/skill_swap_request_api.dart';
+import 'services/chat_repository.dart';
+import 'services/review_repository.dart';
+import 'services/session_repository.dart';
 
 /// Entry point: menunggu SharedPreferences siap, lalu baru runApp.
 void main() {
@@ -105,6 +110,17 @@ void main() {
               create: (_) => AuthProvider()..initialize(),
             ),
             ChangeNotifierProvider(
+              create: (_) => ChatProvider(
+                repository: FirestoreChatRepository(FirebaseFirestore.instance),
+              ),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => ReviewProvider(
+                repository:
+                    FirestoreReviewRepository(FirebaseFirestore.instance),
+              ),
+            ),
+            ChangeNotifierProvider(
               create: (_) => ProfileProvider(
                 repository: profileRepository,
                 currentUid: currentUid,
@@ -136,6 +152,8 @@ void main() {
             ChangeNotifierProvider(
               create: (context) => BookingProvider(
                 repository: context.read<LocalSkillSwapRepository>(),
+                sessionRepository:
+                    FirestoreSessionRepository(FirebaseFirestore.instance),
                 acceptedSwapsLoader: () => _loadAcceptedSwapsFromFirestore(
                   uid: currentUid(),
                   requestApi: requestApi,
@@ -179,7 +197,7 @@ Future<List<AcceptedSkillSwap>> _loadAcceptedSwapsFromFirestore({
   if (accepted.isEmpty) return const [];
 
   final partnerIds = accepted
-      .map((r) => r.senderId == uid ? r.receiverId : r.senderId)
+      .expand((r) => [r.senderId, r.receiverId].where((id) => id != uid))
       .toSet();
   final partnerNames = <String, String>{};
   await Future.wait(partnerIds.map((partnerId) async {
@@ -193,18 +211,34 @@ Future<List<AcceptedSkillSwap>> _loadAcceptedSwapsFromFirestore({
     } catch (_) {}
   }));
 
-  return accepted.map((record) {
-    final sentByMe = record.senderId == uid;
-    final partnerId = sentByMe ? record.receiverId : record.senderId;
-    final skillId = sentByMe ? record.learnSkillId : record.teachSkillId;
-    return AcceptedSkillSwap(
-      id: record.id,
-      partnerName: partnerNames[partnerId] ?? 'Teman Belajar',
-      skillId: skillId,
-      skillName: supportedSkillLabels[skillId] ?? skillId,
-      teacherId: partnerId,
-      learnerId: uid,
-    );
+  return accepted.expand((record) {
+    final directions = [
+      (
+        skillId: record.teachSkillId,
+        teacherId: record.senderId,
+        learnerId: record.receiverId,
+      ),
+      (
+        skillId: record.learnSkillId,
+        teacherId: record.receiverId,
+        learnerId: record.senderId,
+      ),
+    ];
+    return directions.map((direction) {
+      final partnerId = direction.teacherId == uid
+          ? direction.learnerId
+          : direction.teacherId;
+      final sessionId = '${record.id}__${direction.skillId}';
+      return AcceptedSkillSwap(
+        id: sessionId,
+        requestId: record.id,
+        partnerName: partnerNames[partnerId] ?? 'Teman Belajar',
+        skillId: direction.skillId,
+        skillName: supportedSkillLabels[direction.skillId] ?? direction.skillId,
+        teacherId: direction.teacherId,
+        learnerId: direction.learnerId,
+      );
+    });
   }).toList(growable: false);
 }
 
@@ -240,7 +274,12 @@ class SkillSwapApp extends StatelessWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
       theme: AppTheme.light(),
-      home: auth.user == null ? const AuthScreen() : const AppShell(),
+      home: auth.user == null
+          ? const AuthScreen()
+          : AuthenticatedGate(
+              key: ValueKey(auth.user!.uid),
+              uid: auth.user!.uid,
+            ),
     );
   }
 }

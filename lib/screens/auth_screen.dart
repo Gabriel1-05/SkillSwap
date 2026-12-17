@@ -34,7 +34,8 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
-    final success = _isRegister
+    final wasRegistering = _isRegister;
+    final success = wasRegistering
         ? await auth.register(
             _emailController.text,
             _passwordController.text,
@@ -42,6 +43,14 @@ class _AuthScreenState extends State<AuthScreen> {
           )
         : await auth.login(_emailController.text, _passwordController.text);
     if (!mounted) return;
+    if (success && wasRegistering) {
+      _passwordController.clear();
+      setState(() => _isRegister = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Akun berhasil dibuat. Silakan login.'),
+      ));
+      return;
+    }
     if (success && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }

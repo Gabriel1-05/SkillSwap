@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
+import '../models/learning_models.dart';
+import '../models/profile_details.dart' show supportedSkillLabels;
 import '../models/view_state.dart';
 import '../models/workflow_models.dart';
 import '../providers/auth_provider.dart';
 import '../providers/booking_provider.dart';
+import '../providers/review_provider.dart';
+import '../screens/review_screen.dart';
 import '../widgets/loading_status.dart';
 import 'auth_screen.dart';
 import 'sent_requests_screen.dart';
@@ -42,7 +49,10 @@ class _BookingScreenState extends State<BookingScreen> {
     _observedUid = uid;
     if (auth == null || uid != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.read<BookingProvider>().loadAcceptedSkillSwaps();
+        if (!mounted) return;
+        final provider = context.read<BookingProvider>();
+        unawaited(provider.loadAcceptedSkillSwaps());
+        if (uid != null) unawaited(provider.loadSessions(uid));
       });
     }
   }
@@ -161,6 +171,8 @@ class _BookingScreenState extends State<BookingScreen> {
               )
             else
               _buildForm(provider),
+            if (auth?.user?.uid case final uid?)
+              _buildSessionSection(provider, uid),
           ],
         ),
       ),
@@ -386,6 +398,194 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
+  Widget _buildSessionSection(BookingProvider provider, String userId) {
+    final sessions = provider.sessions;
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Jadwal sesi',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          if (provider.sessionState == ViewState.loading && sessions.isEmpty)
+            const Center(child: CircularProgressIndicator())
+          else if (provider.sessionState == ViewState.error)
+            Column(
+              children: [
+                Text(provider.sessionErrorMessage ?? 'Sesi gagal dimuat.'),
+                TextButton(
+                  onPressed: () => provider.loadSessions(userId),
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            )
+          else if (sessions.isEmpty)
+            const Text('Belum ada sesi yang tersimpan.')
+          else
+            ...sessions.map((session) => _sessionCard(
+                  provider: provider,
+                  session: session,
+                  userId: userId,
+                )),
+        ],
+      ),
+    );
+  }
+
+  Widget _sessionCard({
+    required BookingProvider provider,
+    required LearningSession session,
+    required String userId,
+  }) {
+    final partnerId =
+        session.teacherId == userId ? session.learnerId : session.teacherId;
+    final partnerName = provider.acceptedSkillSwaps
+            .where((swap) =>
+                swap.requestId == session.requestId &&
+                swap.partnerName.isNotEmpty)
+            .firstOrNull
+            ?.partnerName ??
+        'Teman belajar';
+    final statusLabel = switch (session.status) {
+      'upcoming' => 'Akan datang',
+      'ongoing' => 'Sedang berlangsung',
+      'completed' => 'Selesai',
+      'cancelled' => 'Dibatalkan',
+      _ => session.status,
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${supportedSkillLabels[session.skillId] ?? session.skillId} · $partnerName',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Chip(label: Text(statusLabel)),
+              ],
+            ),
+            Text(
+              '${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(session.startAt.toLocal())} – ${DateFormat('HH:mm').format(session.endAt.toLocal())}',
+            ),
+            Text(session.mode == 'online' ? 'Online' : 'Tatap muka'),
+            if (session.mode == 'online' && session.meetingLink.isNotEmpty)
+              SelectableText(session.meetingLink),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (session.status == 'upcoming')
+                  OutlinedButton(
+                    onPressed: () => _updateSessionStatus(
+                      provider,
+                      session,
+                      userId,
+                      'ongoing',
+                    ),
+                    child: const Text('Mulai sesi'),
+                  ),
+                if (session.status == 'upcoming' || session.status == 'ongoing')
+                  TextButton(
+                    onPressed: () => _updateSessionStatus(
+                      provider,
+                      session,
+                      userId,
+                      'cancelled',
+                    ),
+                    child: const Text('Batalkan'),
+                  ),
+                if (session.status == 'ongoing')
+                  FilledButton.tonal(
+                    onPressed: () => _updateSessionStatus(
+                      provider,
+                      session,
+                      userId,
+                      'completed',
+                    ),
+                    child: const Text('Selesaikan'),
+                  ),
+                if (session.status == 'completed')
+                  FutureBuilder<bool>(
+                    future: context
+                        .read<ReviewProvider>()
+                        .hasSubmitted(session.id, userId),
+                    builder: (context, snapshot) {
+                      if (snapshot.data == true) {
+                        return const Chip(label: Text('Review terkirim'));
+                      }
+                      return OutlinedButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ReviewScreen(
+                              sessionId: session.id,
+                              reviewerId: userId,
+                              reviewedUserId: partnerId,
+                              partnerName: partnerName,
+                            ),
+                          ),
+                        ),
+                        child: const Text('Beri rating'),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateSessionStatus(
+    BookingProvider provider,
+    LearningSession session,
+    String userId,
+    String nextStatus,
+  ) async {
+    if (nextStatus == 'cancelled' || nextStatus == 'completed') {
+      final action =
+          nextStatus == 'cancelled' ? 'membatalkan' : 'menyelesaikan';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${action[0].toUpperCase()}${action.substring(1)} sesi?'),
+          content: Text('Status sesi akan diubah menjadi "$nextStatus".'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Kembali'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action[0].toUpperCase() + action.substring(1)),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    final success = await provider.updateSessionStatus(
+      sessionId: session.id,
+      status: nextStatus,
+      actorId: userId,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(success
+          ? 'Status sesi diperbarui.'
+          : (provider.sessionErrorMessage ?? 'Status sesi gagal diperbarui.')),
+    ));
+  }
+
   Widget _timeField({
     required Key key,
     required TextEditingController controller,
@@ -471,7 +671,7 @@ class _BookingScreenState extends State<BookingScreen> {
     setState(() => _timeError = null);
     final success = await provider.submitBooking(
       SessionBookingDraft(
-        requestId: swap.id,
+        requestId: swap.requestId,
         skillId: swap.skillId,
         teacherId: swap.teacherId,
         learnerId: swap.learnerId,
@@ -489,6 +689,7 @@ class _BookingScreenState extends State<BookingScreen> {
             ? provider.capturedLocation?.accuracyMeters
             : null,
       ),
+      createdBy: context.read<AuthProvider?>()?.user?.uid,
     );
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -126,6 +126,12 @@ class SentRequestProvider extends ChangeNotifier {
           error: error,
           stackTrace: stackTrace,
         );
+        if (_listeningUid == userId) {
+          state = ViewState.error;
+          errorMessage =
+              'Permintaan gagal dimuat. Periksa koneksi lalu coba lagi.';
+          notifyListeners();
+        }
       },
     );
 
@@ -166,8 +172,22 @@ class SentRequestProvider extends ChangeNotifier {
           error: error,
           stackTrace: stackTrace,
         );
+        if (_listeningUid == userId) {
+          state = ViewState.error;
+          errorMessage =
+              'Permintaan gagal dimuat. Periksa koneksi lalu coba lagi.';
+          notifyListeners();
+        }
       },
     );
+  }
+
+  void retry() {
+    final userId = _listeningUid;
+    if (userId == null) return;
+    _stopListening();
+    _listeningUid = null;
+    syncUser(userId);
   }
 
   void _stopListening() {

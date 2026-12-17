@@ -2,24 +2,32 @@ import 'package:flutter/foundation.dart';
 
 import '../core/logging/app_logger.dart';
 import '../models/view_state.dart';
+import '../models/learning_models.dart';
 import '../models/workflow_models.dart';
 import '../services/location_capture_service.dart';
+import '../services/session_repository.dart';
 import '../services/skill_swap_repository.dart';
 
 class BookingProvider extends ChangeNotifier {
   BookingProvider({
     required SkillSwapRepository repository,
+    SessionRepository? sessionRepository,
     LocationCaptureService locationService =
         const GeolocatorLocationCaptureService(),
     Future<List<AcceptedSkillSwap>> Function()? acceptedSwapsLoader,
   })  : _repository = repository,
         _locationService = locationService,
+        _sessionRepository = sessionRepository,
         _acceptedSwapsLoader = acceptedSwapsLoader;
 
   final SkillSwapRepository _repository;
   final LocationCaptureService _locationService;
+  final SessionRepository? _sessionRepository;
   final Future<List<AcceptedSkillSwap>> Function()? _acceptedSwapsLoader;
   List<AcceptedSkillSwap> acceptedSkillSwaps = [];
+  List<LearningSession> sessions = [];
+  ViewState sessionState = ViewState.idle;
+  String? sessionErrorMessage;
   ViewState state = ViewState.idle;
   bool isSubmitting = false;
   bool isCapturingLocation = false;
@@ -87,14 +95,64 @@ class BookingProvider extends ChangeNotifier {
     if (generation == _acceptedSwapsLoadGeneration) notifyListeners();
   }
 
-  Future<bool> submitBooking(SessionBookingDraft booking) async {
+  Future<void> loadSessions(String? userId) async {
+    final repository = _sessionRepository;
+    if (repository == null) return;
+    if (userId == null || userId.trim().isEmpty) {
+      sessions = const [];
+      sessionState = ViewState.empty;
+      sessionErrorMessage = null;
+      notifyListeners();
+      return;
+    }
+    sessionState = ViewState.loading;
+    sessionErrorMessage = null;
+    notifyListeners();
+    try {
+      sessions = await repository.loadForUser(userId);
+      sessionState = sessions.isEmpty ? ViewState.empty : ViewState.loaded;
+    } on SessionRepositoryException catch (error, stackTrace) {
+      AppLogger.warning(
+        'booking.sessions.load_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      sessionState = ViewState.error;
+      sessionErrorMessage = error.message;
+    } on Object catch (error, stackTrace) {
+      AppLogger.error(
+        'booking.sessions.load_unexpected_failure',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      sessionState = ViewState.error;
+      sessionErrorMessage = 'Daftar sesi gagal dimuat. Coba lagi.';
+    }
+    notifyListeners();
+  }
+
+  Future<bool> submitBooking(
+    SessionBookingDraft booking, {
+    String? createdBy,
+  }) async {
     if (isSubmitting) return false;
     isSubmitting = true;
     submitError = null;
     didSubmit = false;
     notifyListeners();
     try {
-      await _repository.createBooking(booking);
+      final sessionRepository = _sessionRepository;
+      if (sessionRepository != null) {
+        if (createdBy == null || createdBy.trim().isEmpty) {
+          throw const SessionRepositoryException(
+            'Masuk terlebih dahulu untuk menjadwalkan sesi.',
+          );
+        }
+        await sessionRepository.createSession(booking, createdBy);
+        await loadSessions(createdBy);
+      } else {
+        await _repository.createBooking(booking);
+      }
       didSubmit = true;
       return true;
     } catch (error, stackTrace) {
@@ -105,11 +163,36 @@ class BookingProvider extends ChangeNotifier {
       );
       submitError = error is FormatException
           ? error.message
-          : 'Jadwal sesi gagal disimpan. Silakan coba lagi.';
+          : error is SessionRepositoryException
+              ? error.message
+              : 'Jadwal sesi gagal disimpan. Silakan coba lagi.';
       return false;
     } finally {
       isSubmitting = false;
       notifyListeners();
+    }
+  }
+
+  Future<bool> updateSessionStatus({
+    required String sessionId,
+    required String status,
+    required String actorId,
+  }) async {
+    final repository = _sessionRepository;
+    if (repository == null) return false;
+    try {
+      await repository.updateStatus(sessionId, status, actorId);
+      await loadSessions(actorId);
+      return true;
+    } on SessionRepositoryException catch (error, stackTrace) {
+      AppLogger.warning(
+        'booking.session.status_update_failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      sessionErrorMessage = error.message;
+      notifyListeners();
+      return false;
     }
   }
 }

@@ -26,6 +26,11 @@ const _initialProfile = ProfileDetails(
   name: 'Ayu Lestari',
   university: 'Universitas Indonesia',
   major: 'Informatika',
+  year: 2023,
+  teachSkillIds: ['python'],
+  learnSkillIds: ['ui-ux'],
+  availability: ['mon_evening'],
+  learningMode: 'online',
 );
 
 Widget _profileEditorApp(_FakeProfileRepository repository) =>
@@ -48,6 +53,7 @@ void main() {
         find.byType(TextFormField).at(1), 'Universitas Gadjah Mada');
     await tester.enterText(
         find.byType(TextFormField).at(2), 'Sistem Informasi');
+    await tester.enterText(find.byType(TextFormField).at(3), '2024');
     await tester.scrollUntilVisible(
       find.text('Simpan profil'),
       300,
@@ -76,10 +82,14 @@ void main() {
     );
     await tester.tap(find.text('Simpan profil'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, 800));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Nama harus 2 sampai 50 karakter.'), findsOneWidget);
+    expect(
+      tester
+          .state<FormFieldState<String>>(
+            find.byType(TextFormField, skipOffstage: false).first,
+          )
+          .errorText,
+      'Nama harus 2 sampai 50 karakter.',
+    );
     expect(repository.savedProfile, isNull);
   });
 }

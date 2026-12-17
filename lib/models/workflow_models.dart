@@ -28,14 +28,16 @@ class RequestCandidate {
 class AcceptedSkillSwap {
   const AcceptedSkillSwap({
     required this.id,
+    String? requestId,
     required this.partnerName,
     required this.skillId,
     required this.skillName,
     required this.teacherId,
     required this.learnerId,
-  });
+  }) : requestId = requestId ?? id;
 
   final String id;
+  final String requestId;
   final String partnerName;
   final String skillId;
   final String skillName;
@@ -45,6 +47,7 @@ class AcceptedSkillSwap {
   /// Serialize ke JSON Map untuk disimpan ke local storage.
   Map<String, dynamic> toJson() => {
         'id': id,
+        'requestId': requestId,
         'partnerName': partnerName,
         'skillId': skillId,
         'skillName': skillName,
@@ -56,6 +59,7 @@ class AcceptedSkillSwap {
   factory AcceptedSkillSwap.fromJson(Map<String, dynamic> json) =>
       AcceptedSkillSwap(
         id: json['id'] as String,
+        requestId: json['requestId'] as String? ?? json['id'] as String,
         partnerName: json['partnerName'] as String,
         skillId: json['skillId'] as String,
         skillName: json['skillName'] as String,

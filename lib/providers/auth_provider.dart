@@ -17,6 +17,7 @@ class AuthProvider extends ChangeNotifier {
   User? user;
   ViewState state = ViewState.idle;
   String? errorMessage;
+  bool _registrationPendingLogin = false;
 
   void initialize() {
     if (_authSubscription != null) return;
@@ -25,7 +26,9 @@ class AuthProvider extends ChangeNotifier {
     user = _authService.currentUser;
     _authSubscription = changes.listen(
       (value) {
-        user = value;
+        if (!_registrationPendingLogin || value == null) {
+          user = value;
+        }
         notifyListeners();
       },
       onError: (Object error, StackTrace stackTrace) {
@@ -44,6 +47,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> login(String email, String password) => _run(() async {
         final credential = await _authService.login(email, password);
+        _registrationPendingLogin = false;
         user = credential.user;
       });
 
@@ -53,16 +57,25 @@ class AuthProvider extends ChangeNotifier {
     String? displayName,
   }) =>
       _run(() async {
-        final credential = await _authService.register(
-          email,
-          password,
-          displayName: displayName,
-        );
-        user = credential.user;
+        _registrationPendingLogin = true;
+        try {
+          await _authService.register(
+            email,
+            password,
+            displayName: displayName,
+          );
+          // Keep the app on the login screen even if Firebase emitted a brief
+          // signed-in event while creating the account.
+          user = null;
+        } on Object {
+          _registrationPendingLogin = false;
+          rethrow;
+        }
       });
 
   Future<bool> loginWithGoogle() => _run(() async {
         final credential = await _authService.loginWithGoogle();
+        _registrationPendingLogin = false;
         user = credential.user;
       });
 

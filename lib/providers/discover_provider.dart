@@ -163,8 +163,8 @@ class DiscoverProvider extends ChangeNotifier {
         learnSkillIds: profile?.learnSkillIds ?? const [],
         availability: profile?.availability ?? const [],
         learningMode: profile?.learningMode ?? 'online',
-        rating: 0,
-        ratingCount: 0,
+        rating: profile?.rating ?? 0,
+        ratingCount: profile?.ratingCount ?? 0,
       );
 }
 
