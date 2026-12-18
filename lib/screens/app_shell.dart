@@ -418,6 +418,46 @@ class _HomePage extends StatelessWidget {
                 builder: (_) => const RequestScreen(),
               ),
             ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.ink, width: 1.3),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.ink.withValues(alpha: 0.10),
+                  offset: const Offset(0, 3),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: AppColors.ink, width: 1.1),
+                  ),
+                  child: const Icon(Icons.person_search_outlined,
+                      size: 20, color: AppColors.ink),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    provider.state == ViewState.loading
+                        ? 'Sedang mencari partner yang cocok dengan skill-mu...'
+                        : provider.emptyMessage ??
+                            'Belum ada partner dengan skill yang cocok.',
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );
