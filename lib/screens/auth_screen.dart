@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
@@ -69,43 +70,52 @@ class _AuthScreenState extends State<AuthScreen> {
     final auth = context.watch<AuthProvider>();
     final isLoading = auth.state == ViewState.loading;
 
-    return Scaffold(
-      backgroundColor: AppColors.ink,
-      extendBodyBehindAppBar: true,
-      appBar: Navigator.of(context).canPop()
-          ? AppBar(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              elevation: 0,
-            )
-          : null,
-      body: Stack(
-        children: [
-          const Positioned.fill(child: _SpaceBackdrop()),
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: SizedBox.expand(
-                  child: AuthForm(
-                    formKey: _formKey,
-                    nameController: _nameController,
-                    emailController: _emailController,
-                    passwordController: _passwordController,
-                    isRegister: _isRegister,
-                    isLoading: isLoading,
-                    errorMessage: auth.errorMessage,
-                    onSubmit: _submit,
-                    onGoogleSignIn: _loginWithGoogle,
-                    onToggleMode: () =>
-                        setState(() => _isRegister = !_isRegister),
-                    onResetPassword: _resetPassword,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: AppColors.ink,
+        systemNavigationBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.ink,
+        extendBodyBehindAppBar: true,
+        appBar: Navigator.of(context).canPop()
+            ? AppBar(
+                backgroundColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                elevation: 0,
+              )
+            : null,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: _SpaceBackdrop()),
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: SizedBox.expand(
+                    child: AuthForm(
+                      formKey: _formKey,
+                      nameController: _nameController,
+                      emailController: _emailController,
+                      passwordController: _passwordController,
+                      isRegister: _isRegister,
+                      isLoading: isLoading,
+                      errorMessage: auth.errorMessage,
+                      onSubmit: _submit,
+                      onGoogleSignIn: _loginWithGoogle,
+                      onToggleMode: () =>
+                          setState(() => _isRegister = !_isRegister),
+                      onResetPassword: _resetPassword,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

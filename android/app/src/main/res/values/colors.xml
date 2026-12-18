@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launch_navy">#0D1B2A</color>
+    <color name="canvas_paper">#F6F4EC</color>
 </resources>

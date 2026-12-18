@@ -5,12 +5,14 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
+import '../models/profile_details.dart' show supportedSkillLabels;
 import '../models/skill_swap_request_record.dart';
 import '../models/view_state.dart';
 import '../providers/auth_provider.dart';
 import '../providers/sent_request_provider.dart';
 import '../widgets/loading_status.dart';
 import 'auth_screen.dart';
+import 'chat_screen.dart';
 
 class SentRequestsScreen extends StatefulWidget {
   const SentRequestsScreen({super.key});
@@ -95,6 +97,7 @@ class _SentRequestsScreenState extends State<SentRequestsScreen> {
                     children: [
                       _RequestList(
                         requests: provider.incomingRequests,
+                        currentUserId: context.watch<AuthProvider>().user?.uid,
                         emptyMessage: 'Belum ada permintaan masuk.',
                         isIncoming: true,
                         isUpdating: provider.isUpdating,
@@ -103,6 +106,7 @@ class _SentRequestsScreenState extends State<SentRequestsScreen> {
                       ),
                       _RequestList(
                         requests: provider.requests,
+                        currentUserId: context.watch<AuthProvider>().user?.uid,
                         emptyMessage: 'Belum ada permintaan terkirim.',
                         isIncoming: false,
                         isUpdating: provider.isUpdating,
@@ -120,6 +124,7 @@ class _SentRequestsScreenState extends State<SentRequestsScreen> {
 class _RequestList extends StatelessWidget {
   const _RequestList({
     required this.requests,
+    required this.currentUserId,
     required this.emptyMessage,
     required this.isIncoming,
     required this.isUpdating,
@@ -128,6 +133,7 @@ class _RequestList extends StatelessWidget {
   });
 
   final List<SkillSwapRequestRecord> requests;
+  final String? currentUserId;
   final String emptyMessage;
   final bool isIncoming;
   final bool isUpdating;
@@ -245,6 +251,30 @@ class _RequestList extends StatelessWidget {
                             child: const Text('Batalkan permintaan'),
                           ),
                         ),
+                    ] else if (request.status == 'accepted' &&
+                        currentUserId != null) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            final partnerUid = request.senderId == currentUserId
+                                ? request.receiverId
+                                : request.senderId;
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ChatScreen(
+                                  request: request,
+                                  currentUserId: currentUserId!,
+                                  partnerUid: partnerUid,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.chat_bubble_outline, size: 17),
+                          label: const Text('Buka chat'),
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -332,7 +362,4 @@ class _ErrorView extends StatelessWidget {
       );
 }
 
-String _pretty(String skill) => skill
-    .split('-')
-    .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
-    .join('/');
+String _pretty(String skill) => supportedSkillLabels[skill] ?? skill;

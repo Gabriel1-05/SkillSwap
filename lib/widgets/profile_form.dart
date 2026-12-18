@@ -224,6 +224,7 @@ class _ProfileFormState extends State<ProfileForm> {
                 _availability, const <String>{}),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _learningMode,
               decoration: const InputDecoration(
                 labelText: 'Mode belajar',

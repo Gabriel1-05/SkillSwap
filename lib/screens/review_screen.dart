@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../providers/review_provider.dart';
+import '../widgets/loading_status.dart';
 
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({
@@ -77,73 +78,99 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             children: [
-              Text(
-                'Bagaimana sesi belajar dengan ${widget.partnerName}?',
-                style:
-                    const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              if (_checking)
-                const Center(child: CircularProgressIndicator())
-              else if (_alreadyReviewed)
-                const Text(
-                  'Kamu sudah mengirim review untuk sesi ini.',
-                  textAlign: TextAlign.center,
-                )
-              else ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (index) {
-                    final value = index + 1;
-                    return IconButton(
-                      tooltip: '$value dari 5',
-                      onPressed: provider.isSubmitting
-                          ? null
-                          : () => setState(() => _rating = value),
-                      icon: Icon(
-                        value <= _rating ? Icons.star : Icons.star_border,
-                        size: 38,
-                        color: AppColors.ochre,
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.ink, width: 1.5),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: AppColors.lime,
+                      offset: Offset(4, 4),
+                      blurRadius: 0,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Bagaimana sesi belajar dengan ${widget.partnerName}?',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
                       ),
-                    );
-                  }),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 18),
+                    if (_checking)
+                      const LoadingStatus(message: 'Memeriksa status review...')
+                    else if (_alreadyReviewed)
+                      const Text(
+                        'Kamu sudah mengirim review untuk sesi ini.',
+                        textAlign: TextAlign.center,
+                      )
+                    else ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(5, (index) {
+                          final value = index + 1;
+                          return IconButton(
+                            tooltip: '$value dari 5',
+                            onPressed: provider.isSubmitting
+                                ? null
+                                : () => setState(() => _rating = value),
+                            icon: Icon(
+                              value <= _rating ? Icons.star : Icons.star_border,
+                              size: 36,
+                              color: AppColors.ochre,
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _commentController,
+                        enabled: !provider.isSubmitting,
+                        maxLength: 300,
+                        minLines: 3,
+                        maxLines: 5,
+                        decoration: const InputDecoration(
+                          labelText: 'Komentar (opsional)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      if (provider.errorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          provider.errorMessage!,
+                          style: const TextStyle(color: AppColors.danger),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: provider.isSubmitting ? null : _submit,
+                        icon: provider.isSubmitting
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.send),
+                        label: Text(
+                          provider.isSubmitting
+                              ? 'Mengirim...'
+                              : 'Kirim review',
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _commentController,
-                  enabled: !provider.isSubmitting,
-                  maxLength: 300,
-                  minLines: 3,
-                  maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Komentar (opsional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                if (provider.errorMessage != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    provider.errorMessage!,
-                    style: const TextStyle(color: AppColors.danger),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: provider.isSubmitting ? null : _submit,
-                  icon: provider.isSubmitting
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send),
-                  label: Text(
-                    provider.isSubmitting ? 'Mengirim...' : 'Kirim review',
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
         ),

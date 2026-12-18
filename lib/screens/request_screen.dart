@@ -14,7 +14,9 @@ import '../widgets/loading_status.dart';
 import 'auth_screen.dart';
 
 class RequestScreen extends StatefulWidget {
-  const RequestScreen({super.key});
+  const RequestScreen({this.initialCandidateId, super.key});
+
+  final String? initialCandidateId;
 
   @override
   State<RequestScreen> createState() => _RequestScreenState();
@@ -33,6 +35,7 @@ class _RequestScreenState extends State<RequestScreen>
   @override
   void initState() {
     super.initState();
+    _candidateId = widget.initialCandidateId;
     WidgetsBinding.instance.addObserver(this);
     _messageFocusNode.addListener(_onMessageFocusChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -203,6 +206,7 @@ class _RequestScreenState extends State<RequestScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _candidateId,
             decoration: const InputDecoration(
               labelText: 'Teman yang diajak',
@@ -227,6 +231,7 @@ class _RequestScreenState extends State<RequestScreen>
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             key: ValueKey('learn-${_candidateId ?? 'none'}'),
             initialValue: _learnSkill,
             decoration: const InputDecoration(
@@ -247,6 +252,7 @@ class _RequestScreenState extends State<RequestScreen>
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _teachSkill,
             decoration: const InputDecoration(
               labelText: 'Skill yang kamu tawarkan',

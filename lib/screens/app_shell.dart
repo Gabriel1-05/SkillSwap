@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -152,58 +153,74 @@ class _AppShellState extends State<AppShell> {
           ],
         );
 
-        return Scaffold(
-          body: useNavigationRail
-              ? Row(
-                  children: [
-                    NavigationRail(
-                      selectedIndex: _selectedIndex,
-                      labelType: NavigationRailLabelType.all,
-                      leading: Padding(
-                        padding: const EdgeInsets.only(top: 10, bottom: 18),
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.pine,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.swap_horiz_rounded,
-                            color: Color(0xFFFFD58A),
-                            size: 22,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+            systemNavigationBarColor: AppColors.surface,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          ),
+          child: Scaffold(
+            body: useNavigationRail
+                ? Row(
+                    children: [
+                      NavigationRail(
+                        selectedIndex: _selectedIndex,
+                        labelType: NavigationRailLabelType.all,
+                        leading: Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 18),
+                          child: Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: AppColors.ink,
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: AppColors.lime,
+                                  offset: Offset(2, 2),
+                                  blurRadius: 0,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.swap_horiz_rounded,
+                              color: AppColors.lime,
+                              size: 22,
+                            ),
                           ),
                         ),
+                        destinations: destinations
+                            .map(
+                              (destination) => NavigationRailDestination(
+                                icon: destination.icon,
+                                label: Text(destination.label),
+                              ),
+                            )
+                            .toList(),
+                        onDestinationSelected: selectDestination,
                       ),
-                      destinations: destinations
-                          .map(
-                            (destination) => NavigationRailDestination(
-                              icon: destination.icon,
-                              label: Text(destination.label),
-                            ),
-                          )
-                          .toList(),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: pageContent),
+                    ],
+                  )
+                : pageContent,
+            bottomNavigationBar: useNavigationRail
+                ? null
+                : DecoratedBox(
+                    decoration: const BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: AppColors.ink, width: 1.3),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: _selectedIndex,
+                      destinations: destinations,
                       onDestinationSelected: selectDestination,
                     ),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: pageContent),
-                  ],
-                )
-              : pageContent,
-          bottomNavigationBar: useNavigationRail
-              ? null
-              : DecoratedBox(
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: AppColors.border),
-                    ),
                   ),
-                  child: NavigationBar(
-                    selectedIndex: _selectedIndex,
-                    destinations: destinations,
-                    onDestinationSelected: selectDestination,
-                  ),
-                ),
+          ),
         );
       },
     );
@@ -415,7 +432,9 @@ class _HomePage extends StatelessWidget {
             match: featured,
             onRequest: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const RequestScreen(),
+                builder: (_) => RequestScreen(
+                  initialCandidateId: featured.user.id,
+                ),
               ),
             ),
           )
@@ -834,6 +853,7 @@ class _DiscoverPageState extends State<_DiscoverPage> {
           ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _selectedCategory,
             decoration: const InputDecoration(
               labelText: 'Kategori skill',
@@ -878,7 +898,9 @@ class _DiscoverPageState extends State<_DiscoverPage> {
                     match: match,
                     onRequest: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const RequestScreen(),
+                        builder: (_) => RequestScreen(
+                          initialCandidateId: match.user.id,
+                        ),
                       ),
                     ),
                   ),
@@ -1241,8 +1263,15 @@ class _ProfilePageState extends State<_ProfilePage> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.ink, width: 1.4),
+            boxShadow: const [
+              BoxShadow(
+                color: AppColors.lime,
+                offset: Offset(4, 4),
+                blurRadius: 0,
+              ),
+            ],
           ),
           child: Column(
             children: [
@@ -1383,8 +1412,8 @@ class _ProfilePageState extends State<_ProfilePage> {
           Container(
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.ink, width: 1.35),
             ),
             child: Column(
               children: [
