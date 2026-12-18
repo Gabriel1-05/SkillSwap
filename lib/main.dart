@@ -58,120 +58,139 @@ void main() {
       _installRuntimeLogging();
       AppLogger.info('app.bootstrap.started');
 
-      await initializeDateFormatting('id_ID', null);
-      if (kIsWeb || DefaultFirebaseOptions.hasCompileTimeConfig) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
+      try {
+        await initializeDateFormatting('id_ID', null);
+        if (kIsWeb) {
+          await Firebase.initializeApp(
+            options: DefaultFirebaseOptions.currentPlatform,
+          );
+        } else if (Firebase.apps.isEmpty) {
+          try {
+            await Firebase.initializeApp();
+          } catch (_) {
+            if (DefaultFirebaseOptions.hasCompileTimeConfig) {
+              await Firebase.initializeApp(
+                options: DefaultFirebaseOptions.currentPlatform,
+              );
+            } else {
+              rethrow;
+            }
+          }
+        }
+
+        // Inisialisasi shared_preferences — local storage
+        final prefs = await SharedPreferences.getInstance();
+        final storage = LocalStorageService(prefs);
+        String? currentUid() => FirebaseAuth.instance.currentUser?.uid;
+        final repository = LocalSkillSwapRepository(
+          storage,
+          currentUserId: currentUid,
         );
-      } else {
-        await Firebase.initializeApp();
-      }
+        await repository.initialize();
+        final requestApi = SkillSwapRequestApi(
+          FirestoreSkillSwapRequestDataSource(FirebaseFirestore.instance),
+        );
+        final discoveryRepository =
+            FirestoreDiscoveryRepository(FirebaseFirestore.instance);
+        final profileRepository = FirestoreProfileRepository(
+          dataSource: FirestoreProfileDataSource(FirebaseFirestore.instance),
+          identity: FirebaseProfileIdentity(FirebaseAuth.instance),
+        );
 
-      // Inisialisasi shared_preferences — local storage
-      final prefs = await SharedPreferences.getInstance();
-      final storage = LocalStorageService(prefs);
-      String? currentUid() => FirebaseAuth.instance.currentUser?.uid;
-      final repository = LocalSkillSwapRepository(
-        storage,
-        currentUserId: currentUid,
-      );
-      await repository.initialize();
-      final requestApi = SkillSwapRequestApi(
-        FirestoreSkillSwapRequestDataSource(FirebaseFirestore.instance),
-      );
-      final discoveryRepository =
-          FirestoreDiscoveryRepository(FirebaseFirestore.instance);
-      final profileRepository = FirestoreProfileRepository(
-        dataSource: FirestoreProfileDataSource(FirebaseFirestore.instance),
-        identity: FirebaseProfileIdentity(FirebaseAuth.instance),
-      );
-
-      AppLogger.info('app.bootstrap.completed');
-      runApp(
-        MultiProvider(
-          providers: [
-            // Repository yang sekarang pakai local storage
-            Provider<LocalSkillSwapRepository>(
-              create: (_) => repository,
-            ),
-            Provider<LocalStorageService>.value(value: storage),
-            ChangeNotifierProvider(
-              create: (_) => DiscoverProvider(
-                repository: discoveryRepository,
+        AppLogger.info('app.bootstrap.completed');
+        runApp(
+          MultiProvider(
+            providers: [
+              // Repository yang sekarang pakai local storage
+              Provider<LocalSkillSwapRepository>(
+                create: (_) => repository,
               ),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => ProfilePhotoProvider(
-                storage: storage,
-                picker: CameraProfilePhotoPicker(),
-              ),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => AuthProvider()..initialize(),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => ChatProvider(
-                repository: FirestoreChatRepository(FirebaseFirestore.instance),
-              ),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => ReviewProvider(
-                repository:
-                    FirestoreReviewRepository(FirebaseFirestore.instance),
-              ),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => ProfileProvider(
-                repository: profileRepository,
-                currentUid: currentUid,
-              ),
-            ),
-            ChangeNotifierProvider(
-              create: (context) => RequestProvider(
-                repository: context.read<LocalSkillSwapRepository>(),
-                requestApi: requestApi,
-                candidateLoader: () async =>
-                    (await discoveryRepository.loadCandidates(
-                  excludingUid: currentUid(),
-                  requiredSkills: context
-                      .read<DiscoverProvider>()
-                      .currentUser
-                      .learnSkillIds,
-                ))
-                        .map((user) => RequestCandidate(
-                              id: user.id,
-                              name: user.name,
-                              teachSkillIds: user.teachSkillIds,
-                            ))
-                        .toList(growable: false),
-              ),
-            ),
-            ChangeNotifierProvider(
-              create: (_) => SentRequestProvider(api: requestApi),
-            ),
-            ChangeNotifierProvider(
-              create: (context) => BookingProvider(
-                repository: context.read<LocalSkillSwapRepository>(),
-                sessionRepository:
-                    FirestoreSessionRepository(FirebaseFirestore.instance),
-                acceptedSwapsLoader: () => _loadAcceptedSwapsFromFirestore(
-                  uid: currentUid(),
-                  requestApi: requestApi,
-                  firestore: FirebaseFirestore.instance,
+              Provider<LocalStorageService>.value(value: storage),
+              ChangeNotifierProvider(
+                create: (_) => DiscoverProvider(
+                  repository: discoveryRepository,
                 ),
               ),
-            ),
-            // Provider baru untuk mengelola data lokal (CRUD)
-            ChangeNotifierProvider(
-              create: (context) => LocalDataProvider(
-                repository: context.read<LocalSkillSwapRepository>(),
-                currentUserId: currentUid,
+              ChangeNotifierProvider(
+                create: (_) => ProfilePhotoProvider(
+                  storage: storage,
+                  picker: CameraProfilePhotoPicker(),
+                ),
               ),
-            ),
-          ],
-          child: const SkillSwapApp(),
-        ),
-      );
+              ChangeNotifierProvider(
+                create: (_) => AuthProvider()..initialize(),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ChatProvider(
+                  repository: FirestoreChatRepository(FirebaseFirestore.instance),
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ReviewProvider(
+                  repository:
+                      FirestoreReviewRepository(FirebaseFirestore.instance),
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => ProfileProvider(
+                  repository: profileRepository,
+                  currentUid: currentUid,
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (context) => RequestProvider(
+                  repository: context.read<LocalSkillSwapRepository>(),
+                  requestApi: requestApi,
+                  candidateLoader: () async =>
+                      (await discoveryRepository.loadCandidates(
+                    excludingUid: currentUid(),
+                    requiredSkills: context
+                        .read<DiscoverProvider>()
+                        .currentUser
+                        .learnSkillIds,
+                  ))
+                          .map((user) => RequestCandidate(
+                                id: user.id,
+                                name: user.name,
+                                teachSkillIds: user.teachSkillIds,
+                              ))
+                          .toList(growable: false),
+                ),
+              ),
+              ChangeNotifierProvider(
+                create: (_) => SentRequestProvider(api: requestApi),
+              ),
+              ChangeNotifierProvider(
+                create: (context) => BookingProvider(
+                  repository: context.read<LocalSkillSwapRepository>(),
+                  sessionRepository:
+                      FirestoreSessionRepository(FirebaseFirestore.instance),
+                  acceptedSwapsLoader: () => _loadAcceptedSwapsFromFirestore(
+                    uid: currentUid(),
+                    requestApi: requestApi,
+                    firestore: FirebaseFirestore.instance,
+                  ),
+                ),
+              ),
+              // Provider baru untuk mengelola data lokal (CRUD)
+              ChangeNotifierProvider(
+                create: (context) => LocalDataProvider(
+                  repository: context.read<LocalSkillSwapRepository>(),
+                  currentUserId: currentUid,
+                ),
+              ),
+            ],
+            child: const SkillSwapApp(),
+          ),
+        );
+      } catch (error, stackTrace) {
+        AppLogger.error(
+          'app.bootstrap.failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        runApp(_BootstrapErrorApp(message: error.toString()));
+      }
     },
     (error, stackTrace) => AppLogger.error(
       'runtime.unhandled',
@@ -260,6 +279,45 @@ void _installRuntimeLogging() {
     );
     return true;
   };
+}
+
+class _BootstrapErrorApp extends StatelessWidget {
+  const _BootstrapErrorApp({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline_rounded,
+                    size: 48, color: AppColors.danger),
+                const SizedBox(height: 12),
+                const Text(
+                  'Gagal memulai aplikasi',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SkillSwapApp extends StatelessWidget {
