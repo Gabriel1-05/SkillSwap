@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Swiss Neo-Editorial color & component tokens for SkillSwap.
 /// Warm paper canvas, midnight navy, acid lime, coral, and crisp 1.4px ink
@@ -100,11 +101,36 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
         titleTextStyle: TextStyle(
           color: AppColors.ink,
           fontSize: 18,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.surface,
+        selectedColor: AppColors.lime,
+        disabledColor: AppColors.surfaceMuted,
+        checkmarkColor: AppColors.ink,
+        side: const BorderSide(color: AppColors.ink, width: 1.25),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+        ),
+        labelStyle: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w800,
         ),
       ),
       cardTheme: CardThemeData(
@@ -185,13 +211,14 @@ abstract final class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.surface,
         elevation: 0,
-        height: 70,
+        height: 68,
         indicatorColor: AppColors.lime,
         surfaceTintColor: Colors.transparent,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 11,
+            fontSize: 10.5,
             fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
             color: selected ? AppColors.ink : AppColors.inkMuted,
           );

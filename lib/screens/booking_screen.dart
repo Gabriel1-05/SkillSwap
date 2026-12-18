@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -192,6 +193,7 @@ class _BookingScreenState extends State<BookingScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _requestId,
             decoration: const InputDecoration(
               labelText: 'Permintaan yang diterima',
@@ -259,6 +261,7 @@ class _BookingScreenState extends State<BookingScreen> {
           ],
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: _mode,
             decoration: const InputDecoration(
               labelText: 'Mode belajar',
@@ -449,98 +452,191 @@ class _BookingScreenState extends State<BookingScreen> {
             .firstOrNull
             ?.partnerName ??
         'Teman belajar';
-    final statusLabel = switch (session.status) {
-      'upcoming' => 'Akan datang',
-      'ongoing' => 'Sedang berlangsung',
-      'completed' => 'Selesai',
-      'cancelled' => 'Dibatalkan',
-      _ => session.status,
+    final (statusLabel, badgeBg, badgeFg) = switch (session.status) {
+      'upcoming' => ('Akan datang', AppColors.pineSoft, AppColors.indigo),
+      'ongoing' => ('Sedang berlangsung', AppColors.lime, AppColors.ink),
+      'completed' => ('Selesai', AppColors.surfaceMuted, AppColors.ink),
+      'cancelled' => ('Dibatalkan', const Color(0xFFFFE9E7), AppColors.danger),
+      _ => (session.status, AppColors.surfaceMuted, AppColors.ink),
     };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${supportedSkillLabels[session.skillId] ?? session.skillId} · $partnerName',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.ink, width: 1.35),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${supportedSkillLabels[session.skillId] ?? session.skillId} · $partnerName',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: AppColors.ink,
                   ),
                 ),
-                Chip(label: Text(statusLabel)),
-              ],
-            ),
-            Text(
-              '${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(session.startAt.toLocal())} – ${DateFormat('HH:mm').format(session.endAt.toLocal())}',
-            ),
-            Text(session.mode == 'online' ? 'Online' : 'Tatap muka'),
-            if (session.mode == 'online' && session.meetingLink.isNotEmpty)
-              SelectableText(session.meetingLink),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (session.status == 'upcoming')
-                  OutlinedButton(
-                    onPressed: () => _updateSessionStatus(
-                      provider,
-                      session,
-                      userId,
-                      'ongoing',
-                    ),
-                    child: const Text('Mulai sesi'),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: AppColors.ink, width: 1.1),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: badgeFg,
                   ),
-                if (session.status == 'upcoming' || session.status == 'ongoing')
-                  TextButton(
-                    onPressed: () => _updateSessionStatus(
-                      provider,
-                      session,
-                      userId,
-                      'cancelled',
-                    ),
-                    child: const Text('Batalkan'),
-                  ),
-                if (session.status == 'ongoing')
-                  FilledButton.tonal(
-                    onPressed: () => _updateSessionStatus(
-                      provider,
-                      session,
-                      userId,
-                      'completed',
-                    ),
-                    child: const Text('Selesaikan'),
-                  ),
-                if (session.status == 'completed')
-                  FutureBuilder<bool>(
-                    future: context
-                        .read<ReviewProvider>()
-                        .hasSubmitted(session.id, userId),
-                    builder: (context, snapshot) {
-                      if (snapshot.data == true) {
-                        return const Chip(label: Text('Review terkirim'));
-                      }
-                      return OutlinedButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ReviewScreen(
-                              sessionId: session.id,
-                              reviewerId: userId,
-                              reviewedUserId: partnerId,
-                              partnerName: partnerName,
-                            ),
-                          ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.schedule_outlined,
+                  size: 14, color: AppColors.inkMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(session.startAt.toLocal())} – ${DateFormat('HH:mm').format(session.endAt.toLocal())}',
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.ink),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(
+                session.mode == 'online'
+                    ? Icons.videocam_outlined
+                    : Icons.place_outlined,
+                size: 14,
+                color: AppColors.inkMuted,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                session.mode == 'online' ? 'Online' : 'Tatap muka',
+                style:
+                    const TextStyle(fontSize: 12.5, color: AppColors.inkMuted),
+              ),
+            ],
+          ),
+          if (session.mode == 'online' && session.meetingLink.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: session.meetingLink));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Tautan meeting disalin.')),
+                );
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.link, size: 15, color: AppColors.indigo),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        session.meetingLink,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.indigo,
+                          fontWeight: FontWeight.w600,
                         ),
-                        child: const Text('Beri rating'),
-                      );
-                    },
-                  ),
-              ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.copy_outlined,
+                        size: 14, color: AppColors.inkMuted),
+                  ],
+                ),
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (session.status == 'upcoming')
+                OutlinedButton(
+                  onPressed: () => _updateSessionStatus(
+                    provider,
+                    session,
+                    userId,
+                    'ongoing',
+                  ),
+                  child: const Text('Mulai sesi'),
+                ),
+              if (session.status == 'upcoming' || session.status == 'ongoing')
+                TextButton(
+                  onPressed: () => _updateSessionStatus(
+                    provider,
+                    session,
+                    userId,
+                    'cancelled',
+                  ),
+                  child: const Text('Batalkan'),
+                ),
+              if (session.status == 'ongoing')
+                FilledButton(
+                  onPressed: () => _updateSessionStatus(
+                    provider,
+                    session,
+                    userId,
+                    'completed',
+                  ),
+                  child: const Text('Selesaikan'),
+                ),
+              if (session.status == 'completed')
+                FutureBuilder<bool>(
+                  future: context
+                      .read<ReviewProvider>()
+                      .hasSubmitted(session.id, userId),
+                  builder: (context, snapshot) {
+                    if (snapshot.data == true) {
+                      return const Chip(label: Text('Review terkirim'));
+                    }
+                    return FilledButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ReviewScreen(
+                            sessionId: session.id,
+                            reviewerId: userId,
+                            reviewedUserId: partnerId,
+                            partnerName: partnerName,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.star_outline_rounded, size: 17),
+                      label: const Text('Beri rating'),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

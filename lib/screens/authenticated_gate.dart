@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/theme/app_theme.dart';
 import '../models/profile_details.dart';
 import '../providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
+import '../widgets/loading_status.dart';
 import '../widgets/profile_form.dart';
 import 'app_shell.dart';
 
@@ -74,7 +76,7 @@ class _AuthenticatedGateState extends State<AuthenticatedGate> {
     }
     if (profile == null) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: LoadingStatus(message: 'Memuat profil akun...'),
       );
     }
     if (profile.isComplete) return const AppShell();
@@ -114,10 +116,35 @@ class _CompleteProfileScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(22, 12, 22, 0),
-                  child: Text(
-                    'Isi data kampus, skill, dan waktu tersedia sebelum mulai mencari partner.',
+                Container(
+                  margin: const EdgeInsets.fromLTRB(22, 12, 22, 4),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.ink,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: AppColors.lime,
+                        offset: Offset(3, 3),
+                        blurRadius: 0,
+                      ),
+                    ],
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.auto_awesome, color: AppColors.lime, size: 18),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Isi data kampus, skill, dan waktu tersedia sebelum mulai mencari partner.',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Expanded(
